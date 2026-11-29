@@ -142,6 +142,18 @@
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     background: var(--charcoal);
   }
+  /* A phone's address bar grows and shrinks while the page scrolls, and a fixed bar can end up a
+     pixel short of the bottom edge. The dock carries a strip of its own colour below it, off
+     screen at rest, so no gap of page shows under it. */
+  .staff-bottom-nav::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: var(--s12);
+    background: var(--charcoal);
+  }
   .staff-bottom-nav a, .staff-bottom-nav button {
     position: relative;
     min-height: calc(var(--size-dock) - var(--s2));
@@ -183,7 +195,8 @@
 .dash-floor .floor-section { margin-top: 0; }
 @media (min-width: 1000px) {
   .dash-grid { grid-template-columns: minmax(0, 1fr) 330px; }
-  .dash-floor { grid-column: 1; grid-row: 1; }
+  /* A dashed line, like the perforation under the title, separates the floor from its rail. */
+  .dash-floor { grid-column: 1; grid-row: 1; padding-right: var(--s6); border-right: 2px dashed var(--control); }
   .dash-rail { position: sticky; top: var(--s4); grid-column: 2; grid-row: 1; }
 }
 
@@ -195,8 +208,8 @@
 .queue-board .request-ticket .record-body { --notch: var(--ink-soft); }
 
 /* ---------- tables and QR: every table is a ticket, and the number is the stub ----------
-   A charcoal stub with the table number, a dashed tear line with a half circle cut out of the top
-   and the bottom, then the little plan of the table and its two buttons. */
+   A charcoal stub with the table number and its seat count, a dashed tear line with a half circle
+   cut out of the top and the bottom, then the two buttons. */
 .tm-row { position: relative; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
 .tm-stub {
   position: relative;
@@ -219,11 +232,6 @@
 .tm-stub::after { bottom: calc(var(--size-notch-half) * -1 - 0.5px); }
 .tm-stub-label { color: var(--neutral-line); font-size: var(--fs-meta); line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; }
 .tm-number { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.tm-chair { border: 1px solid var(--control); background: var(--bg); }
-.tm-chair.top { border-bottom: 0; border-radius: var(--r-seat) var(--r-seat) 0 0; }
-.tm-chair.bottom { border-top: 0; border-radius: 0 0 var(--r-seat) var(--r-seat); }
-.tm-surface { border: 2px dashed var(--control); border-radius: var(--r-ctrl); }
-.tm-plan { margin-block: var(--s1); }
 .tm-capacity { color: var(--neutral-line); font-size: var(--fs-meta); line-height: 1; white-space: nowrap; }
 /* A removed table is greyed out, and its stub goes a shade lighter. */
 .tm-row.tm-removed { background: var(--ink-soft); border-style: dashed; }

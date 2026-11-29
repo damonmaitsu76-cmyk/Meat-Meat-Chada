@@ -3,7 +3,7 @@
 .login-card { width: 100%; max-width: 360px; padding: var(--s6); background: var(--card); border-radius: var(--r-sheet); }
 .login-card h1 { margin: 0 0 var(--s1); font-size: var(--fs-title-lg); }
 
-.staff-shell { min-height: 100vh; display: grid; grid-template-rows: auto auto 1fr; }
+.staff-shell { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto auto 1fr; }
 .staff-top {
   display: flex;
   flex-wrap: nowrap;

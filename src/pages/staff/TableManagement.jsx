@@ -4,7 +4,7 @@ import { supabase } from '../../supabaseClient.js'
 import Modal from '../../components/Modal.jsx'
 import { confirmDialog } from '../../components/dialogs.js'
 import { Field, Notice, PageToolbar, StatusChip } from '../../components/ui.jsx'
-import { seatLayout } from '../../lib/floor.js'
+import { MAX_TABLE_SEATS } from '../../lib/importRules.js'
 import { getSiteBaseUrl, isLocalAddress } from '../../lib/siteUrl.js'
 import { newToken } from '../../lib/token.js'
 import './TableManagement.css'
@@ -15,7 +15,7 @@ function friendly(error) {
   if (error.code === '23505') {
     return 'That table number is already used, maybe by a removed table. Restore that table or choose another number.'
   }
-  if (error.code === '23514') return 'Table number and seats must be whole numbers above zero.'
+  if (error.code === '23514') return `Table number must be above zero, and seats from 1 to ${MAX_TABLE_SEATS}.`
   return error.message
 }
 
@@ -37,17 +37,13 @@ async function removalBlocker(t) {
   return ''
 }
 
-// A little plan of the table: chairs along both long sides, like the floor view. Decorative: the
-// seat count is also written out next to it.
-function Plan({ capacity }) {
-  const { top, bottom } = seatLayout(capacity, 0)
-  return (
-    <span className="tm-plan" aria-hidden="true">
-      <span className="tm-chairs">{top.map((_, index) => <span key={index} className="tm-chair top" />)}</span>
-      <span className="tm-surface" />
-      <span className="tm-chairs">{bottom.map((_, index) => <span key={index} className="tm-chair bottom" />)}</span>
-    </span>
-  )
+// Why a table number and seat count cannot be saved (empty text = they can).
+function tableProblem(number, seats) {
+  if (![number, seats].every((n) => Number.isInteger(n) && n >= 1)) {
+    return 'Table number and seats must be whole numbers above zero.'
+  }
+  if (seats > MAX_TABLE_SEATS) return `A table seats at most ${MAX_TABLE_SEATS} guests.`
+  return ''
 }
 
 function AddTableModal({ suggested, adding, onClose, onAdd }) {
@@ -65,7 +61,7 @@ function AddTableModal({ suggested, adding, onClose, onAdd }) {
     <Modal title="Add table" onClose={onClose}>
       <form onSubmit={submit}>
         <Field label="Table number" type="number" min={1} inputMode="numeric" placeholder={String(suggested)} autoFocus value={newNumber} onChange={(event) => setNewNumber(event.target.value)} />
-        <Field label="Seats" type="number" min={1} inputMode="numeric" value={newSeats} onChange={(event) => setNewSeats(event.target.value)} />
+        <Field label="Seats" type="number" min={1} max={MAX_TABLE_SEATS} inputMode="numeric" value={newSeats} onChange={(event) => setNewSeats(event.target.value)} />
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn full" type="submit" disabled={adding}>{adding ? 'Adding…' : 'Add table'}</button>
       </form>
@@ -187,9 +183,10 @@ export default function TableManagement() {
     e.preventDefault()
     const number = Number(newNumber || suggested)
     const seats = Number(newSeats)
-    if (![number, seats].every((n) => Number.isInteger(n) && n >= 1)) {
+    const problem = tableProblem(number, seats)
+    if (problem) {
       setInfo('')
-      return 'Table number and seats must be whole numbers above zero.'
+      return problem
     }
     setAdding(true)
     const { error } = await supabase
@@ -209,9 +206,10 @@ export default function TableManagement() {
   async function saveEdit() {
     const number = Number(edit.number)
     const seats = Number(edit.seats)
-    if (![number, seats].every((n) => Number.isInteger(n) && n >= 1)) {
+    const problem = tableProblem(number, seats)
+    if (problem) {
       setInfo('')
-      setActionError('Table number and seats must be whole numbers above zero.')
+      setActionError(problem)
       return
     }
     setBusyId(edit.id)
@@ -352,17 +350,14 @@ export default function TableManagement() {
                       <span className="tm-capacity">{table.capacity} {table.capacity === 1 ? 'seat' : 'seats'}</span>
                     </div>
                     <div className="tm-body">
-                      <div className="tm-row-main">
+                      {(editing || !table.is_active) && <div className="tm-row-main">
                         {editing ? (
                           <div className="tm-edit">
                             <label className="field"><span>Table number</span><input className="tm-edit-input" type="number" min={1} aria-label="Table number" value={edit.number} onChange={(event) => setEdit({ ...edit, number: event.target.value })} /></label>
-                            <label className="field"><span>Seats</span><input className="tm-edit-input" type="number" min={1} aria-label="Seats" value={edit.seats} onChange={(event) => setEdit({ ...edit, seats: event.target.value })} /></label>
+                            <label className="field"><span>Seats</span><input className="tm-edit-input" type="number" min={1} max={MAX_TABLE_SEATS} aria-label="Seats" value={edit.seats} onChange={(event) => setEdit({ ...edit, seats: event.target.value })} /></label>
                           </div>
-                        ) : <>
-                          <Plan capacity={table.capacity} />
-                          {!table.is_active && <StatusChip status="muted">Removed</StatusChip>}
-                        </>}
-                      </div>
+                        ) : <StatusChip status="muted">Removed</StatusChip>}
+                      </div>}
                       <div className="tm-actions">
                         {editing && <>
                           <button className="btn small" type="button" disabled={busy} onClick={saveEdit}>Save</button>

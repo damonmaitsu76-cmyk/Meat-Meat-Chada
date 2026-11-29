@@ -247,7 +247,6 @@ export default function MenuManagement() {
                           <span className="mm-name">{item.item_name}</span>
                           <div className="mm-row-actions">
                             <div className="mm-avail">
-                              {!item.is_available && <span className="mm-state">Unavailable</span>}
                               <Switch checked={item.is_available} label={`Set ${item.item_name} availability`} disabled={busy} onChange={() => toggle(item)} />
                             </div>
                             {canEdit && <button className="btn ghost small" type="button" disabled={busy} onClick={() => setEdit({ id: item.item_id, name: item.item_name, category: item.category })}>Edit</button>}

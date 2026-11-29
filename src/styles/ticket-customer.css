@@ -8,7 +8,6 @@
   background: transparent;
 }
 .topbar {
-  top: var(--s3);
   min-height: 60px;
   padding: var(--s2) var(--s4);
   border-radius: var(--r-card);
@@ -29,6 +28,16 @@
   background: var(--bg);
 }
 .content.tray-content { padding-bottom: calc(var(--space-tray-bottom) + var(--s4)); }
+/* The request status has no paper sheet. Its tickets sit straight on the red, so what is written
+   straight on the red is paper-coloured, and the dock still gets its room underneath. */
+.content.content-ground {
+  padding: var(--s2) 0 calc(var(--space-content-bottom) + var(--s4));
+  border-radius: 0;
+  background: transparent;
+}
+.content-ground .customer-title, .content-ground > .hint { color: var(--bg); }
+.content-ground .empty-state { background: var(--bg); }
+.content-ground .ticket-card .request-head { --notch: var(--brand); }
 .reserve .content { margin-bottom: var(--s3); padding-bottom: var(--s6); }
 .reserve .content.content-bare { margin-bottom: 0; padding: 0; background: transparent; border-radius: 0; }
 

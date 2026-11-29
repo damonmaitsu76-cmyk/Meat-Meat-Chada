@@ -5,6 +5,7 @@
 
 export const CATEGORIES = ['meats', 'sides', 'drinks', 'add-on']
 export const MAX_ROWS = 500
+export const MAX_TABLE_SEATS = 10 // the most guests one table seats
 
 export const IMPORT_TYPES = {
   menu: {
@@ -58,6 +59,9 @@ function checkTableRow(row) {
   }
   if (!/^\d{1,3}$/.test(capacity) || Number(capacity) < 1) {
     return { reason: 'The capacity must be a whole number above zero.' }
+  }
+  if (Number(capacity) > MAX_TABLE_SEATS) {
+    return { reason: `A table seats at most ${MAX_TABLE_SEATS} guests.` }
   }
   const active = readYesNo(row.is_active, true)
   if (active.error) return { reason: 'Active must be yes or no.' }

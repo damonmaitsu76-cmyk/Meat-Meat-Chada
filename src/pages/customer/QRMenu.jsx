@@ -4,6 +4,7 @@ import { confirmDialog } from '../../components/dialogs.js'
 import { EmptyState, Notice, StatusChip, Stepper } from '../../components/ui.jsx'
 import { supabase } from '../../supabaseClient.js'
 import { friendlyError } from '../../lib/errors.js'
+import { ghostOnLeave } from '../../lib/exitGhost.js'
 import { newToken } from '../../lib/token.js'
 import { groupByCategory, orderAgain } from '../../lib/tray.js'
 import './QRMenu.css'
@@ -153,7 +154,7 @@ function TrayView({ itemsById, tray, note, setNote, notice, onChangeQty, onClear
       {hasUnavailable && <p className="error">Remove dishes that are no longer available before sending.</p>}
       {tooMany && <p className="error">One request holds up to {MAX_LINES} different dishes. Remove some and send them in a second request.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="tray-submit">
+      <div className="tray-submit" ref={ghostOnLeave}>
         <button className="btn full" type="button" disabled={sending || hasUnavailable || tooMany} onClick={onSend}>
           {sending ? 'Sending…' : 'Send request'}
         </button>
@@ -193,6 +194,7 @@ function StatusView({ qrToken, justSent, onOrderAgain }) {
       <h1 className="customer-title">Request status</h1>
       {error && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={() => { setRequests(null); setRefresh((value) => value + 1) }}>Try again</button>}>{error}</Notice>}
       {requests === null && !error && <p className="hint">Loading requests…</p>}
+      {requests?.length === 0 && <EmptyState>No requests yet. Send one from your tray and it will show up here.</EmptyState>}
 
       <ul className="list request-list">
         {(requests || []).map((request) => {
@@ -385,20 +387,21 @@ export default function QRMenu() {
         <span className="brand">Samgyup Chada</span>
         <span className="table-badge">Table {menu.table_number}</span>
       </header>
-      <main className={`content ${view === 'tray' ? 'tray-content' : ''}`}>
+      {/* The status view has no paper sheet: its tickets sit on the red, like a reservation's. */}
+      <main className={`content ${view === 'tray' ? 'tray-content' : ''} ${view === 'status' ? 'content-ground' : ''}`.replace(/\s+/g, ' ').trim()}>
         {fetchError && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={loadMenu}>Refresh menu</button>}>{fetchError}</Notice>}
         {view === 'menu' && <MenuView items={menu.items} tray={tray} onAdd={addItem} onChangeQty={changeQty} tableNumber={menu.table_number} />}
         {view === 'tray' && <TrayView itemsById={itemsById} tray={tray} note={note} setNote={changeNote} notice={trayNotice} onChangeQty={changeQty} onClear={clearTray} onSend={sendRequest} sending={sending} error={sendError} onBrowse={() => go('menu')} />}
         {view === 'status' && <StatusView qrToken={qrToken} justSent={justSent} onOrderAgain={reorder} />}
       </main>
       {view === 'menu' && trayCount > 0 && (
-        <div className="menu-review">
+        <div className="menu-review" ref={ghostOnLeave}>
           <button type="button" className="btn full" onClick={() => go('tray')}>
             Review tray · {trayCount} {trayCount === 1 ? 'item' : 'items'}
           </button>
         </div>
       )}
-      <nav className="bottom-nav" aria-label="Customer menu">
+      <nav className="bottom-nav" aria-label="Customer menu" ref={ghostOnLeave}>
         <button type="button" aria-current={view === 'menu' ? 'page' : undefined} className={view === 'menu' ? 'active' : ''} onClick={() => go('menu')}>Menu</button>
         <button type="button" aria-current={view === 'tray' ? 'page' : undefined} className={view === 'tray' ? 'active' : ''} aria-label={trayCount ? `Tray, ${trayCount} items` : 'Tray'} onClick={() => go('tray')}>Tray{trayCount > 0 ? ` · ${trayCount}` : ''}</button>
         <button type="button" aria-current={view === 'status' ? 'page' : undefined} className={view === 'status' ? 'active' : ''} onClick={() => go('status')}>Status</button>

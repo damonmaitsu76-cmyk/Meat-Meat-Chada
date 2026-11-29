@@ -27,9 +27,17 @@ function Row({ to, count, label, detail }) {
   )
 }
 
-// Only what needs a person right now. When there is nothing, the whole section is absent.
+// Only what needs a person right now. With nothing to do, the rail on a wide screen keeps its
+// label and says so, so it never reads as empty space. On a phone the section is simply absent.
 export default function AttentionList({ requests, pendingReservations, tablesById, today, now }) {
-  if (requests.length === 0 && pendingReservations.length === 0) return null
+  if (requests.length === 0 && pendingReservations.length === 0) {
+    return (
+      <section className="attention attention-empty" aria-labelledby="attention-title">
+        <h2 id="attention-title">Needs attention</h2>
+        <p className="attention-clear">Nothing right now. Open requests and reservations waiting for approval show up here.</p>
+      </section>
+    )
+  }
 
   const next = nextReservation(pendingReservations)
   const waiting = pendingReservations.length

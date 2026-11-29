@@ -34,6 +34,16 @@ export function leaveAsGhost(...nodes) {
   })
 }
 
+// For a bar that comes and goes on its own (the floating dock and the bars above it): put this on
+// the element as its ref, and it plays its exit whenever React drops it, even while the screen that
+// owns it stays mounted. The ref callback returns its cleanup, which React 19 runs when the element
+// is detached, just before it is removed from the page.
+//   <div className="menu-review" ref={ghostOnLeave}>
+export function ghostOnLeave(node) {
+  if (!node) return undefined
+  return () => leaveAsGhost(node)
+}
+
 // const { overlayRef, contentRef } = useLeaveAsGhost()
 // <Dialog.Overlay ref={overlayRef} /> <Dialog.Content ref={contentRef} />
 export function useLeaveAsGhost() {

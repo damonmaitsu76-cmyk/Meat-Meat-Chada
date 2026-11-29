@@ -27,6 +27,9 @@
 .attention-label { font-size: var(--fs-row); font-weight: 600; }
 .attention-detail { color: var(--text-2); font-size: var(--fs-sm); }
 .attention-chevron { color: var(--text-3); }
+.attention-clear { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
+/* With nothing to show, a phone has no use for the heading: the floor comes first. */
+@media (max-width: 999px) { .attention-empty { display: none; } }
 
 /* The floor. Open tables are drawn like a floor plan; tables in use fill in. */
 .floor-section { margin-top: var(--s4); }

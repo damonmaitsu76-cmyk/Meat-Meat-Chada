@@ -90,4 +90,16 @@ describe('planImport', () => {
     expect(result.skipped).toEqual([])
     expect(result.failed).toEqual([])
   })
+
+  it('accepts a table of 10 seats and fails one of 11', () => {
+    const result = planImport(
+      'tables',
+      [{ table_number: '1', capacity: '10' }, { table_number: '2', capacity: '11' }],
+      new Set()
+    )
+
+    expect(result.records).toEqual([{ table_number: 1, capacity: 10, is_active: true }])
+    expect(result.failed).toHaveLength(1)
+    expect(result.failed[0]).toMatchObject({ row: 2, reason: 'A table seats at most 10 guests.' })
+  })
 })

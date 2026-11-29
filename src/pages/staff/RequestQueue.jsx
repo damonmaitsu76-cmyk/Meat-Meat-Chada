@@ -244,8 +244,8 @@ export default function RequestQueue() {
 
       {served.length > 0 && (
         <section className="served-group" aria-labelledby="queue-served">
-          <h2 className="queue-group-heading" id="queue-served">Served in the last {SERVED_HOURS} hours <span>{served.length}</span></h2>
-          <div className="served-head" aria-hidden="true"><span>Sent</span><span>Table</span><span>Order</span><span>Served in</span></div>
+          <h2 className="queue-group-heading" id="queue-served">Served in the last {SERVED_HOURS} hours <span>{plural(served.length, 'order', 'orders')}</span></h2>
+          <div className="served-head" aria-hidden="true"><span>Sent at</span><span>Table</span><span>Order</span><span>Took</span></div>
           <ul className="served-list">{shownServed.map((request) => <ServedRow key={request.request_id} request={request} items={request.request_items || []} />)}</ul>
           {served.length > SERVED_SHOWN && (
             <button className="btn ghost small served-toggle" type="button" aria-expanded={showAllServed} onClick={() => setShowAllServed((value) => !value)}>

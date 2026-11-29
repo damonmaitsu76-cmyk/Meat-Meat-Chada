@@ -48,6 +48,9 @@
   to { opacity: 0; clip-path: inset(0 0 100% 0 round var(--r-sheet)); transform: translate(-50%, calc(-50% - var(--s4))); }
 }
 @keyframes sheet-leave { to { transform: translateY(100%); } }
+@keyframes dock-out { to { translate: 0 calc(100% + var(--s8)); } }
+@keyframes edge-in { from { opacity: 0.25; scale: 0.82; } }
+@keyframes edge-out { to { opacity: 0.25; scale: 0.82; } }
 @keyframes notice-leave {
   from { height: var(--leave-height); }
   to { height: 0; margin-block: 0; padding-block: 0; opacity: 0; }
@@ -66,6 +69,9 @@
 .backdrop { animation: fade var(--t-slow) backwards; }
 .modal { animation: modal-print var(--t-print) backwards; }
 .modal-close { transition: transform var(--t-press), background var(--t-fast), color var(--t-fast); }
+/* The paper sheet fades away and its padding closes up when a screen sits straight on the red (the
+   request status), and comes back the same way. */
+.content { transition: background-color var(--t-slow), padding var(--t-slow), border-radius var(--t-slow); }
 .bottom-nav, .staff-bottom-nav, .menu-review, .tray-submit { animation: dock-in var(--t-print) backwards; }
 @media (max-width: 560px) {
   .modal { animation-name: sheet-rise; }
@@ -79,6 +85,9 @@
 @media (max-width: 560px) {
   .modal[data-leaving] { animation-name: sheet-leave; }
 }
+/* The floating bars sink back below the edge. They are copies too, made when React drops the bar. */
+.bottom-nav[data-leaving], .staff-bottom-nav[data-leaving], .menu-review[data-leaving], .tray-submit[data-leaving] { animation: dock-out var(--t-exit) forwards; }
+.staff-bottom-nav[data-leaving] { view-transition-name: none; }
 /* A dismissed notice folds away and the content below slides up to meet it. --leave-height is its
    own height, set by Notice, because a height cannot animate from auto in every browser. */
 .notice.leaving { overflow: hidden; animation: notice-leave var(--t-exit) forwards; }
@@ -118,6 +127,19 @@
 .request-progress li.filled::after { animation: bar-fill 620ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 120ms); }
 .tm-qr img { animation: stamp 520ms var(--ease-spring) backwards; }
 
+/* A state animation replaces the element's whole animation list. Left alone, the tab or time that
+   just lost its state would start its entrance again (a delayed fade-in from nothing), and its text
+   would vanish. These elements list their entrance too: an animation that is still in the list
+   carries on where it was instead of restarting, so only the state change plays. */
+.staff-nav a.active {
+  animation: rise-soft var(--t-slow) backwards, pop var(--t-press);
+  animation-delay: calc(var(--i) * var(--stagger) + 120ms), 0s;
+}
+.board-slots > .slot.selected {
+  animation: rise var(--t-print) backwards, pop var(--t-press);
+  animation-delay: calc(var(--i) * var(--stagger)), 0s;
+}
+
 /* ---------- controls ---------- */
 .btn {
   position: relative;
@@ -154,6 +176,18 @@
 .radio-card, .day, .slot, .chip, .tab { transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-press); }
 .radio-card:active, .day:active, .slot:active:not(:disabled), .chip:active { transform: scale(0.97); }
 .stepper button { transition: transform var(--t-press), background var(--t-fast); }
+.day-nav { transition: opacity var(--t-fast), transform var(--t-press); }
+.day-nav:active { transform: scale(0.9); }
+/* The dates are a carousel: the cards at either edge shrink and fade as they leave the track, and
+   grow back as they arrive. The effect sits on each cell, so a selected day keeps its own pop.
+   Browsers without scroll-driven animation fade the edges of the track instead (Reserve.css). */
+@supports (animation-timeline: view()) {
+  .day-cell {
+    animation: edge-in linear both, edge-out linear both;
+    animation-timeline: view(inline), view(inline);
+    animation-range: entry 0% entry 100%, exit 0% exit 100%;
+  }
+}
 .stepper button:active:not(:disabled) { transform: scale(0.84); }
 .switch::after { transition: transform var(--t-press), width var(--t-fast); }
 .file-drop { transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-press); }
@@ -252,6 +286,11 @@
   ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
   ::view-transition-new(root) { animation: vt-in 380ms var(--ease-out) both; mix-blend-mode: normal; }
 }
+/* The masthead, the nav and the dock do not cross-fade. Their old picture is dropped and the live
+   one shows straight away, so no ghost of the old tab, name or count lingers while the page changes. */
+::view-transition-group(staff-top), ::view-transition-group(staff-nav), ::view-transition-group(staff-dock) { animation: none; }
+::view-transition-old(staff-top), ::view-transition-old(staff-nav), ::view-transition-old(staff-dock) { display: none; }
+::view-transition-new(staff-top), ::view-transition-new(staff-nav), ::view-transition-new(staff-dock) { animation: none; }
 /* The global reduced-motion rule cannot reach these pseudo-elements, so they are switched off here. */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }

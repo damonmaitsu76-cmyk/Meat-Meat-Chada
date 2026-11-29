@@ -32,9 +32,6 @@ button:disabled { cursor: not-allowed; }
   background: var(--bg);
 }
 .topbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
   display: flex;
   justify-content: space-between;
   align-items: center;
