@@ -316,3 +316,11 @@
 /* ---------- reserve: the photo settles as the sheet arrives; the clock hands swing to the chosen time ---------- */
 .reserve-photo img { animation: sign-settle 1400ms var(--ease-out) backwards; }
 .clock-hand { transition: transform 700ms var(--ease-spring), stroke var(--t-fast); }
+
+/* ---------- print ----------
+   Something that is display:none on screen and shown only in print (the QR sheet) starts its entrance
+   animation at the moment the print layout is built, so it prints at its first frame: invisible.
+   Nothing moves on paper, so every animation and transition is off. */
+@media print {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}

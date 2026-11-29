@@ -136,7 +136,8 @@
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   }
   .staff-bottom-nav {
-    padding: var(--s1) var(--s1) calc(var(--s1) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--size-dock-bleed) * -1);
+    padding: var(--s1) var(--s1) calc(var(--s1) + var(--size-dock-bleed) + env(safe-area-inset-bottom, 0px));
     gap: var(--s1);
     border-top: 0;
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;

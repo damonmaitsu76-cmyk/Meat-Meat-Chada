@@ -14,13 +14,15 @@
 .tm-qr img { width: 260px; height: 260px; max-width: 100%; }
 .tm-qr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); }
 
-/* Keep the existing print layout and browser print flow. */
+/* The QR sheet. The browser's own header and footer (date, page title, address) must not end up
+   printed on a table sticker. Margin 0 on the page removes them, so the sheet pads itself instead. */
+@page { margin: 0; }
 .print-sheet { display: none; }
 @media print {
-  .staff-top, .staff-nav, .staff-bottom-nav, .no-print { display: none !important; }
+  .staff-top, .staff-nav, .staff-bottom-nav, .no-print, .backdrop, .modal, [data-leaving] { display: none !important; }
   .staff-main { max-width: none; padding: 0; }
   body { background: var(--white); }
-  .print-sheet { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10mm; }
+  .print-sheet { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10mm; padding: 10mm; }
   .print-card { break-inside: avoid; padding: var(--space-print-card); text-align: center; border: 1px dashed var(--print-cut); }
   .print-brand { color: var(--brand); font-weight: 700; }
   .print-table { margin: var(--space-print-gap) 0; font-size: var(--fs-print-table); font-weight: 700; }

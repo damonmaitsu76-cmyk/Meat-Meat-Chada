@@ -111,3 +111,13 @@ html { scroll-behavior: smooth; }
 /* ---------- switches: a wider knob while pressed ---------- */
 .switch:active:not(:disabled)::after { width: 26px; }
 .switch[aria-checked='true']:active:not(:disabled)::after { transform: translateX(14px); }
+
+/* The notches on the tickets hang half outside their sheet. On a phone the sheet is 8px from the screen
+   edge, so the right notch pokes 6px past it and the page gets wider than the screen. A phone then shows
+   the page slightly shrunk, and an open dialog (which locks the page) snaps it back. Clipping the overflow
+   on the shells removes it. clip, unlike hidden, keeps position: sticky working. */
+.staff-shell, .app { overflow-x: clip; }
+
+/* Radix locks the page behind an open dialog and adds a margin-right to make up for a scrollbar.
+   Scrollbars are hidden everywhere in this app, so there is nothing to make up for. */
+html body[data-scroll-locked] { margin-right: 0 !important; }

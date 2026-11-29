@@ -109,4 +109,5 @@
   --width-sheet: 1100px;
   --width-app: 480px;
   --size-dock: 56px;
+  --size-dock-bleed: 2px;
 }
