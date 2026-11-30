@@ -12,11 +12,11 @@ The landing page is the reference, and every screen follows it. The page ground 
 
 Layouts follow the job, not a template:
 
-- Guest on a phone mid-meal (`QRMenu`, `Reserve`): one thumb. A rounded masthead with a table stamp, one paper sheet, a floating charcoal dock for Menu, Tray and Status, and a paper bar above it with the one primary action. Dishes are ticket lines with a dotted leader. A request prints as a receipt with a tear line, and its progress bar fills as staff act. In the Status view the paper sheet comes away (it fades and its padding closes up) and the receipts sit straight on the red, like a reservation's ticket. The approved reservation ID prints onto a charcoal stub. `Reserve` reads top to bottom as When (guests, a strip of the next seven days, every time of the day on one board with full times struck through) then Who (name and number), ending in a slip that says the booking in words beside a small clock showing the chosen time. A clock is not the control: reservations pick from the times that are actually open, and a dial cannot show which ones are full. The date strip is a carousel: it snaps tile by tile, the tiles at its edges shrink and fade as they leave, a mouse gets arrows, and the "Later" tile stays at the right edge outside the track. The masthead is part of the page and scrolls with it; it never floats over the photo. Below the form, the lookup for an existing booking is a charcoal stub torn off along a perforation. Once a reservation exists, its ticket sits straight on the red ground with no paper sheet behind it.
+- Guest on a phone mid-meal (`QRMenu`, `Reserve`): one thumb. A rounded masthead with a table stamp, one paper sheet, a floating charcoal dock for Menu, Tray and Status, and a paper bar above it with the one primary action. Dishes are ticket lines with a dotted leader. A request prints as a receipt with a tear line, and its progress bar fills as staff act. In the Status view the paper sheet comes away (it fades and its padding closes up) and the receipts sit straight on the red, like a reservation's ticket. The approved reservation ID prints onto a charcoal stub. `Reserve` reads top to bottom as When (guests, a strip of the next seven days, every time of the day on one board with full times struck through) then Who (name and number), ending in a slip that says the booking in words beside a small clock showing the chosen time. A clock is not the control: reservations pick from the times that are actually open, and a dial cannot show which ones are full. The date strip is seven ticket stubs on one charcoal strip, divided by dashed perforations, with every day in view at once: nothing scrolls, and no control sits on top of a date. The chosen day is a paper stub in the strip, and "Pick a later date" is a dashed bar under it that opens the phone's date picker and then shows the date it chose. The masthead is part of the page and scrolls with it; it never floats over the photo. Below the form, the lookup for an existing booking is a charcoal stub torn off along a perforation. Once a reservation exists, its ticket sits straight on the red ground with no paper sheet behind it.
 - Staff at the floor (`Dashboard`): the floor plan leads and "Needs attention" is a rail beside it on screens 1000px and wider. On a phone the rail comes first.
-- Staff in the kitchen (`RequestQueue`): a rail of columns (New, Accepted, Ready), tickets stacked in each. On a phone the columns stack.
+- Staff in the kitchen (`RequestQueue`): a rail of columns (Sent, Accepted, Ready: the same words guests see, from `src/lib/vocab.js`), tickets stacked in each. On a phone the columns stack.
 - Manager at a desk: `Reports` opens with a charcoal tape of headline figures. `TableManagement` shows each table as a ticket: a charcoal stub with the number and seat count, a dashed tear line with a notch at each end, then the QR code and Edit buttons. A table seats 1 to 10 guests (`MAX_TABLE_SEATS`). `MenuManagement` is a ledger with dotted leaders. The rest are ledgers and cards on the same sheet.
-- Login, Blocked and Forbidden are tickets on the ground. The sign photo, the dining-room photo and the emblem come from `src/assets`; no stock images. The emblem is on black, so it sits on charcoal with `mix-blend-mode: lighten`.
+- Login, Blocked and Forbidden are tickets on the ground. The sign photo, the dining-room photo and the emblem come from `src/assets`; no stock images. The site icons (`public/favicon.ico`, `public/icons/`, `public/manifest.webmanifest`) are the emblem too. The emblem is on black, so it sits on charcoal with `mix-blend-mode: lighten`.
 
 ## Tokens and layout
 
@@ -26,7 +26,7 @@ Keep color, spacing, type, radius, and motion values in `src/styles/tokens.css`.
 - Spacing: use the 4px scale `--s1` to `--s12`. Notches use `--size-notch`, `--size-notch-half` and `--notch-offset`.
 - Type: `--font-ticket` for display (titles, table numbers, big figures, the 403 stamp), `--font-body` elsewhere, and the `--fs-meta` through `--fs-figure-lg` scale. Display type is never used below 1.15rem.
 - Radius: `--r-chip`, `--r-ctrl`, `--r-card`, `--r-sheet`, and `--r-pill` by component role. Pills are reserved for dots, switches and notches.
-- Shadow: only on dialogs, sheets and the floating dock (`--shadow-float`).
+- Shadow: only on dialogs, sheets, toasts and the floating dock (`--shadow-float`).
 - Motion: `--ease-out` and `--ease-spring` for curves, `--t-fast`, `--t-enter`, `--t-press`, `--t-slow` and `--t-print` for timing, and `--stagger` between siblings.
 
 ## Style layers
@@ -48,7 +48,11 @@ Motion makes state changes and arrivals feel physical. It is allowed to be big, 
 
 ## Component rules
 
-Use the shared Button, Field, StatusChip, Notice, RecordCard, ResponsiveRecords, FilterTabs, Disclosure, Stepper, Switch, EmptyState, and PageToolbar primitives. Give each screen one primary action. A normal state is represented by absence; visible status text accompanies every exception. Phone layouts use purposeful records; dense comparison may use a real table on wide screens. Keep touch actions at least 44px high. The page title is the `h1` that `PageToolbar` renders; it is visible and sits over the perforation.
+Use the shared Button, Field, StatusChip, Notice, RecordCard, ResponsiveRecords, FilterTabs, Disclosure, Stepper, Switch, EmptyState, Skeleton and PageToolbar primitives, and `toast()`.
+
+- Loading: show a `Skeleton` in the shape of what is coming (rows, cards, floor tiles, figures, form fields, time buttons, a QR square), never "Loading…" text. Skeletons are static grey shapes that fade in after a moment; they never shimmer or pulse. Their label is read to screen readers.
+- Success: a short confirmation that needs no answer ("Table 3 added.") is a `toast()`: a charcoal slip at the top of the screen that leaves by itself after a few seconds, pauses while it is hovered or focused, and may carry one action (approving a booking offers "Text the ID"). Errors the person must read or act on stay on the page as a `Notice` or an inline error.
+- Status words and chip tones come from `src/lib/vocab.js`; a status reads the same on every screen. Give each screen one primary action. A normal state is represented by absence; visible status text accompanies every exception. Phone layouts use purposeful records; dense comparison may use a real table on wide screens. Keep touch actions at least 44px high. The page title is the `h1` that `PageToolbar` renders; it is visible and sits over the perforation.
 
 ## Floor map
 
@@ -65,11 +69,11 @@ The staff floor is drawn like a floor plan, and service fills it in.
 
 ## Copy rules
 
-Use sentence case and concrete action labels. Short labels have no terminal period. Help text uses complete sentences. Loading text names what is loading. Empty and error messages say what is missing or happened and what to do next. Never alter stored names to improve display casing. The forbidden page never names or links to the staff address.
+Use sentence case and concrete action labels. Short labels have no terminal period. Help text uses complete sentences. A skeleton's label names what is loading. Empty and error messages say what is missing or happened and what to do next. Never alter stored names to improve display casing. The forbidden page never names or links to the staff address.
 
 ## Do not
 
-Do not change Supabase schema, RLS, RPC names, route paths, host logic (`src/lib/hosts.js`), authentication logic, realtime channel logic, import rules, QR URLs, print behavior, or product names. Do not add runtime dependencies, fonts, icon packs, stock images, invented data, gradients (a gradient inside a `mask` that cuts a notch out of a dialog is fine: it paints nothing), blur, glows, colored shadows, emoji, looping or infinite animation, `transition: all`, hover lift, or decoration without a purpose. Do not show state by color alone. Do not put raw color values anywhere but `tokens.css` (the two static pages in `public/` are the exception, because they must stand alone).
+Do not restyle by changing route paths, host logic (`src/lib/hosts.js`), authentication logic, realtime channel logic, import rules, QR URLs, print behavior, or product names. Do not add runtime dependencies, fonts, icon packs, stock images, invented data, gradients (a gradient inside a `mask` that cuts a notch out of a dialog is fine: it paints nothing), blur, glows, colored shadows, emoji, looping or infinite animation, `transition: all`, hover lift, or decoration without a purpose. Do not show state by color alone. Do not put raw color values anywhere but `tokens.css` (the two static pages in `public/` are the exception, because they must stand alone).
 
 ## Checks
 

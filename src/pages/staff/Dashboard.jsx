@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../supabaseClient.js'
 import Modal from '../../components/Modal.jsx'
-import { Disclosure, Notice, PageToolbar } from '../../components/ui.jsx'
+import { toast } from '../../components/toast.js'
+import { Disclosure, Notice, PageToolbar, Skeleton } from '../../components/ui.jsx'
 import { fmtTime, manilaDate } from '../../lib/dates.js'
 import { DEFAULT_SLOT_MINUTES, minutesOver, minutesSince, plural } from '../../lib/floor.js'
-import { displayName, formatDuration } from '../../lib/format.js'
+import { displayName, formatDuration, guestName } from '../../lib/format.js'
 import useDismissed, { noShowKey } from '../../lib/useDismissed.js'
+import { REQUEST_OPEN, WALK_IN_LABEL } from '../../lib/vocab.js'
 import './Dashboard.css'
 import AttentionList from './AttentionList.jsx'
 import FloorMap from './FloorMap.jsx'
@@ -57,15 +59,16 @@ function TablePanel({ table, session, bookings, slotMinutes, autoReleaseMinutes,
       setError('Enter a party size of 1 or more.')
       return
     }
-    const guest = name.trim() || 'Walk-in'
+    const guest = name.trim()
     run(
       () =>
         supabase.rpc('record_walkin', {
-          p_name: guest,
+          p_name: guest || null, // no name: the database keeps it empty, screens say "Walk-in"
+
           p_party_size: size,
           p_table_id: table.table_id,
         }),
-      () => `${guest} seated at Table ${table.table_number}.`
+      () => `${guest || WALK_IN_LABEL} seated at Table ${table.table_number}.`
     )
   }
 
@@ -90,7 +93,7 @@ function TablePanel({ table, session, bookings, slotMinutes, autoReleaseMinutes,
         <input
           type="text"
           maxLength={80}
-          placeholder="Walk-in"
+          placeholder={WALK_IN_LABEL}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -123,9 +126,9 @@ function TablePanel({ table, session, bookings, slotMinutes, autoReleaseMinutes,
         <section className="panel-section">
           <h3>Seated now</h3>
           <p className="panel-session-summary">
-            <strong>{displayName(session.guest_name)}</strong>, party of {session.party_size}
+            <strong>{guestName(session.guest_name)}</strong>, party of {session.party_size}
             <span className="dim">
-              {session.source === 'walk_in' ? 'Walk-in' : 'Reservation'}, seated{' '}
+              {session.source === 'walk_in' ? WALK_IN_LABEL : 'Reservation'}, seated{' '}
               {sinceText(session.seated_at, now)} ago
             </span>
             {over > 0 && (
@@ -237,7 +240,6 @@ function TablePanel({ table, session, bookings, slotMinutes, autoReleaseMinutes,
 export default function Dashboard() {
   const [data, setData] = useState(null) // { tables, sessions, reservations, requests }
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [live, setLive] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -248,8 +250,9 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     const noticeSince = new Date(Date.now() - NOTICE_HOURS * 3600 * 1000).toISOString()
     const [t, s, r, q, settings] = await Promise.all([
+      // tables_now works out each table's status from seated parties, bookings and holds
       supabase
-        .from('restaurant_tables')
+        .from('tables_now')
         .select('table_id, table_number, capacity, status')
         .eq('is_active', true)
         .order('table_number'),
@@ -264,12 +267,12 @@ export default function Dashboard() {
           'reservation_time, status, table_id, updated_at'
         )
         .or(
-          `status.in.(pending,approved),and(status.eq.auto_cancelled,updated_at.gte.${noticeSince})`
+          `status.in.(pending,approved),and(status.eq.no_show,updated_at.gte.${noticeSince})`
         ),
       supabase
         .from('refill_requests')
         .select('request_id, table_id, status, created_at')
-        .in('status', ['sent', 'accepted', 'ready']),
+        .in('status', REQUEST_OPEN),
       supabase.from('settings').select('setting_key, setting_value').in('setting_key', ['slot_length_minutes', 'auto_release_minutes']),
     ])
     const failed = [t, s, r, q].find((x) => x.error)
@@ -316,7 +319,7 @@ export default function Dashboard() {
   const closePanel = useCallback(() => setSelectedId(null), [])
 
   function onDone(message) {
-    setInfo(message)
+    toast(message)
     setSelectedId(null)
     load()
   }
@@ -357,7 +360,7 @@ export default function Dashboard() {
 
   const noShows = reservations.filter(
     (r) =>
-      r.status === 'auto_cancelled' &&
+      r.status === 'no_show' &&
       now - new Date(r.updated_at).getTime() < NOTICE_HOURS * 3600 * 1000 &&
       !dismissed.includes(noShowKey(r))
   )
@@ -369,9 +372,8 @@ export default function Dashboard() {
     <>
       <PageToolbar title="Dashboard" live={live} />
 
-      {info && <div className="success">{info}</div>}
       {error && <div className="load-error"><p className="error">{error}</p><button className="btn secondary small" type="button" onClick={load}>Try again</button></div>}
-      {data === null && !error && <p className="hint">Loading floor…</p>}
+      {data === null && !error && <Skeleton label="Loading the floor" variant="tiles" />}
 
       {data && (
         <div className="dash-grid">

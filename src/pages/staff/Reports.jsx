@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react'
-import Papa from 'papaparse'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { supabase } from '../../supabaseClient.js'
-import { Disclosure, Field, FilterTabs, Notice, PageToolbar } from '../../components/ui.jsx'
+import { Disclosure, Field, FilterTabs, Notice, PageToolbar, Skeleton } from '../../components/ui.jsx'
 import { manilaDate, shiftDate } from '../../lib/dates.js'
 import { formatDuration } from '../../lib/format.js'
 import { downloadText } from '../../lib/download.js'
+import { arrivalFigures, buildReportCsv } from '../../lib/reportCsv.js'
+import { actorLabel } from '../../lib/vocab.js'
 import './Reports.css'
 
 const MAX_DAYS = 92
 const LOG_LIMIT = 100
-// A cell that starts with = + - or @ would run as a formula when the CSV is opened in Excel.
-const SAFE_CSV = { escapeFormulae: true }
 
 function daysBetween(a, b) {
   const [ay, am, ad] = a.split('-').map(Number)
@@ -81,7 +80,10 @@ function describe(log) {
     case 'decline:reservation': return <>Declined {ticket(details.reservation_code)}{details.reason ? `: ${details.reason}` : ''}</>
     case 'staff_cancel:reservation': return <>Cancelled {ticket(details.reservation_code)} by staff{details.reason ? `: ${details.reason}` : ''}</>
     case 'arrive:reservation': return <>Seated {ticket(details.reservation_code)} at Table {details.table_number}</>
-    case 'auto_cancel:reservation': return <>Released {ticket(details.reservation_code)} after the grace period (no-show)</>
+    case 'no_show:reservation': return <>Released {ticket(details.reservation_code)} after the grace period (no-show)</>
+    case 'expire:reservation': return <>Closed {ticket(details.reservation_code)}: nobody answered before the booked time</>
+    case 'guest_cancel:reservation': return <>The guest cancelled {ticket(details.reservation_code)}</>
+    case 'change_own_password:users': return `Changed their own password`
     case 'auto_end:dining_session': return `Freed Table ${details.table_number} automatically after no new request for ${details.quiet_minutes} min`
     case 'reject:refill_request': return <>Rejected request {ticket(details.request_number)} from Table {details.table_number}</>
     case 'import:menu_items':
@@ -119,7 +121,7 @@ export default function Reports() {
     const end = `${shiftDate(to, 1)}T00:00:00+08:00`
     Promise.all([
       supabase.rpc('get_report', { p_from: from, p_to: to }),
-      supabase.from('activity_logs').select('log_id, action, record_type, details, created_at, users(username)').gte('created_at', start).lt('created_at', end).order('created_at', { ascending: false }).limit(LOG_LIMIT),
+      supabase.from('activity_logs').select('log_id, actor, action, record_type, details, created_at, users(username)').gte('created_at', start).lt('created_at', end).order('created_at', { ascending: false }).limit(LOG_LIMIT),
     ]).then(([reportResult, logResult]) => {
       if (cancelled) return
       const failure = reportResult.error || logResult.error
@@ -135,8 +137,8 @@ export default function Reports() {
   const sessions = report?.sessions
   const requests = report?.requests
   const daily = report?.daily || []
-  const resolved = reservations ? reservations.arrived + reservations.no_show : 0
-  const arrivalRate = resolved > 0 ? `${Math.round((reservations.arrived / resolved) * 100)}%` : '—'
+  const { resolved, percent } = arrivalFigures(reservations)
+  const arrivalRate = percent === null ? '—' : `${percent}%`
   const serveTime = requests?.avg_serve_minutes == null ? '—' : formatDuration(requests.avg_serve_minutes)
   const chartData = daily.map((day) => ({ day: day.day, label: shortDate(day.day), guests: day.guests }))
   const busiest = daily.filter((day) => day.guests > 0).slice().sort((a, b) => b.guests - a.guests || b.day.localeCompare(a.day)).slice(0, 3)
@@ -146,11 +148,7 @@ export default function Reports() {
   const customRangeLabel = !selectedPreset && from && to ? rangeText(from, to) : 'Custom range'
 
   function exportCsv() {
-    const sum = (keyName) => daily.reduce((total, day) => total + day[keyName], 0)
-    const rows = daily.map((day) => ({ Date: day.day, 'Reservation requests': day.reservations, Arrived: day.arrived, 'No-shows': day.no_shows, 'Guests served': day.guests, 'Table requests': day.requests }))
-    rows.push({ Date: 'Total', 'Reservation requests': sum('reservations'), Arrived: sum('arrived'), 'No-shows': sum('no_shows'), 'Guests served': sum('guests'), 'Table requests': sum('requests') })
-    const summary = [['Booking-to-arrival rate', arrivalRate], ['Average time from sent to served (minutes)', requests.avg_serve_minutes ?? '']]
-    downloadText(`chada-report_${from}_to_${to}.csv`, `${Papa.unparse(rows, SAFE_CSV)}\r\n\r\n${Papa.unparse(summary, SAFE_CSV)}`)
+    downloadText(`chada-report_${from}_to_${to}.csv`, buildReportCsv({ report, from, to }))
   }
 
   function applyPreset(preset) { setFrom(preset.from); setTo(preset.to) }
@@ -179,7 +177,7 @@ export default function Reports() {
 
       {rangeProblem && <p className="error">{rangeProblem}</p>}
       {loaded?.error && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={retry}>Try again</button>}>{loaded.error}</Notice>}
-      {loading && <p className="hint">Loading report…</p>}
+      {loading && <Skeleton label="Loading the report" variant="figures" count={6} />}
 
       {report && (
         <>
@@ -191,7 +189,7 @@ export default function Reports() {
             </div>
             <div className="rep-summary-tier secondary">
               <article className="rep-figure"><strong className="rep-number">{arrivalRate}</strong><span>Arrival rate</span><small>{reservations.arrived} of {resolved} arrived</small></article>
-              <article className="rep-figure"><strong className="rep-number">{requests.total}</strong><span>Table requests</span></article>
+              <article className="rep-figure"><strong className="rep-number">{requests.total}</strong><span>Table requests</span>{requests.rejected > 0 && <small>{requests.rejected} rejected, not counted</small>}</article>
               <article className="rep-figure"><strong className="rep-number">{serveTime}</strong><span>Average time to serve</span></article>
             </div>
           </div>
@@ -221,8 +219,10 @@ export default function Reports() {
               <li><span>No-shows (released after the grace period)</span><strong>{reservations.no_show}</strong></li>
               <li><span>Approved, not arrived yet</span><strong>{reservations.approved}</strong></li>
               <li><span>Waiting for approval</span><strong>{reservations.pending}</strong></li>
-              <li><span>Declined</span><strong>{reservations.declined}</strong></li>
-              <li><span>Cancelled (customer or staff)</span><strong>{reservations.cancelled}</strong></li>
+              <li><span>Declined by staff</span><strong>{reservations.declined}</strong></li>
+              <li><span>Expired (nobody answered in time)</span><strong>{reservations.expired}</strong></li>
+              <li><span>Cancelled by the guest</span><strong>{reservations.cancelled_by_guest}</strong></li>
+              <li><span>Cancelled by staff</span><strong>{reservations.cancelled_by_staff}</strong></li>
             </ul>
           </section>
 
@@ -234,7 +234,7 @@ export default function Reports() {
                   <h3>{group.label}</h3>
                   <ul className="activity-list">
                     {group.entries.map((log) => <li key={log.log_id}>
-                      <div className="activity-meta"><time>{activityTime(log.created_at)}</time><strong>{log.users?.username || 'System'}</strong></div>
+                      <div className="activity-meta"><time>{activityTime(log.created_at)}</time><strong>{actorLabel(log)}</strong></div>
                       <p>{describe(log)}</p>
                     </li>)}
                   </ul>

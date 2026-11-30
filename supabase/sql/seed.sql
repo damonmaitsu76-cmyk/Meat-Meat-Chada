@@ -1,15 +1,33 @@
 -- =====================================================================
--- MEAT ME AT CHADA - samgyupsal menu (meats, sides, drinks, add-ons)
--- Run after supabase/sql/09_add_on_category.sql. Safe to run again (it skips
--- dishes that already exist, so the 08_seed.sql dishes are kept as they are).
+-- MEAT ME AT CHADA - starter data
+-- Run after supabase/sql/schema.sql. Safe to run again (it skips rows that exist).
 --
--- The dishes below are what Philippine unli-samgyupsal / Korean BBQ places
--- commonly serve (menus of Romantic Baboy, Samgyupsalamat, Samgyup Masarap,
--- Bulgogi Brothers, Unli Samgyeop King, Chung Choon Yeon Ga, Gentleman
--- Korean BBQ, K's Samgyupsal, Ramyeon Nook and similar). They are a starting
--- list, not Chada's own menu: remove what you do not serve, or mark it
--- unavailable on the Menu screen.
+-- The tables and dishes are a STARTING POINT for testing. Replace them with the real ones on
+-- the Tables & QR and Menu screens, or through the CSV import. The dish list is what Philippine
+-- unli-samgyupsal places commonly serve, not Chada's own menu.
+-- Settings are not here: schema.sql creates them, because the app needs every row.
 -- =====================================================================
+
+-- Sample tables (QR codes are made automatically)
+insert into public.restaurant_tables (table_number, capacity) values
+  (1, 2), (2, 2), (3, 4), (4, 4), (5, 4), (6, 6), (7, 6), (8, 8)
+on conflict do nothing;
+
+-- Sample dishes
+insert into public.menu_items (item_name, category) values
+  ('Pork Belly',                      'meats'),
+  ('Marinated Pork',                  'meats'),
+  ('Beef Slices',                     'meats'),
+  ('Chicken',                         'meats'),
+  ('Shrimp',                          'meats'),
+  ('Lettuce',                         'sides'),
+  ('Kimchi',                          'sides'),
+  ('Garlic',                          'sides'),
+  ('Steamed Egg',                     'sides'),
+  ('Rice',                            'sides'),
+  ('Iced Tea',                        'drinks'),
+  ('Soda',                            'drinks')
+on conflict do nothing;
 
 insert into public.menu_items (item_name, category) values
   -- Meats: pork -------------------------------------------------------
@@ -77,4 +95,29 @@ insert into public.menu_items (item_name, category) values
   ('Korean Fried Chicken',            'add-on')
 on conflict do nothing;
 
--- Check:  select category, count(*) from public.menu_items group by category order by category;
+-- =====================================================================
+-- FIRST LOGIN ACCOUNT
+-- Supabase Auth needs an email, so the app logs people in as <username>@chada.app (the login
+-- screen adds "@chada.app" itself).
+--
+-- STEP 1: Supabase dashboard > Authentication > Users > Add user > "Create new user".
+--         Tick "Auto Confirm User" and create:   admin@chada.app   (any password)
+-- STEP 2: Run this file (or just the block below). admin@, owner@ and manager@ become admin
+--         accounts, any other @chada.app login becomes staff.
+-- Every later account is created on the Staff accounts screen, so this is needed once.
+-- Usernames must be 3-30 lowercase letters, numbers, dots, dashes or underscores; logins
+-- whose name does not fit are skipped.
+-- =====================================================================
+insert into public.users (user_id, username, role)
+select id,
+       split_part(email, '@', 1),
+       case when split_part(email, '@', 1) in ('admin', 'owner', 'manager')
+            then 'admin' else 'staff' end
+from auth.users
+where email like '%@chada.app'
+  and split_part(email, '@', 1) ~ '^[a-z0-9._-]{3,30}$'
+on conflict (user_id) do nothing;
+
+-- Checks:
+--   select category, count(*) from public.menu_items group by category order by category;
+--   select username, role, status from public.users order by username;

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import usePublicInfo, { facebookHref, telHref } from '../lib/publicInfo.js'
 import { withViewTransition } from '../lib/viewTransition.js'
 import diningRoom from '../assets/chada-dining-room.webp'
 import sign from '../assets/chada-sign.webp'
@@ -25,6 +26,9 @@ const TITLE = ['Meat Me', 'at Chada'].map((line) => ({
 export default function Landing() {
   const rootRef = useRef(null)
   const navigate = useNavigate()
+  const info = usePublicInfo()
+  const tel = telHref(info?.phone)
+  const facebook = facebookHref(info?.facebook)
 
   // The pointer nudges the sign and the title a little (see motion.css). Only on screens with a
   // real pointer, and not for people who asked for less motion.
@@ -88,7 +92,7 @@ export default function Landing() {
           </h1>
           <div className="landing-actions">
             <Link className="landing-btn" to="/reserve" onClick={withViewTransition(navigate, '/reserve')}>Reserve a table</Link>
-            <Link className="landing-link" to="/reserve" onClick={withViewTransition(navigate, '/reserve')}>Have a reservation ID?</Link>
+            <Link className="landing-link" to="/reserve#lookup" onClick={withViewTransition(navigate, '/reserve#lookup')}>Have a reservation ID?</Link>
           </div>
         </div>
 
@@ -99,6 +103,15 @@ export default function Landing() {
               <dd>{fact.text}</dd>
             </div>
           ))}
+          {(tel || facebook) && (
+            <div>
+              <dt>Reach us</dt>
+              <dd className="landing-contact">
+                {tel && <a href={tel}>{info.phone}</a>}
+                {facebook && <a href={facebook} target="_blank" rel="noopener noreferrer">Facebook</a>}
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
 

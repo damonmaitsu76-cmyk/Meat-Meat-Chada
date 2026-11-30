@@ -1,13 +1,16 @@
-import { useCallback, useState } from 'react'
+import { Suspense, useCallback, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.js'
 import { ADMIN_ROLES, ROLE_LABEL, STAFF_ROLES } from '../../auth/roles.js'
+import ErrorBoundary from '../../components/ErrorBoundary.jsx'
 import Modal from '../../components/Modal.jsx'
 import { withViewTransition } from '../../lib/viewTransition.js'
 import { LiveStatusContext } from '../../components/liveStatus.js'
-import { LiveIndicator } from '../../components/ui.jsx'
+import { LiveIndicator, Skeleton } from '../../components/ui.jsx'
+import ChangePassword from './ChangePassword.jsx'
 import useRequestAlarm from './useRequestAlarm.js'
 import useStaffCounts from './useStaffCounts.js'
+import useWakeLock from './useWakeLock.js'
 import '../../styles/staff.css'
 
 const NAV = [
@@ -34,7 +37,9 @@ export default function StaffLayout() {
   const location = useLocation()
   const counts = useStaffCounts()
   useRequestAlarm()
+  useWakeLock()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const [live, setLive] = useState(false)
   const reportLive = useCallback((value) => setLive(value === true), [])
   const links = NAV.filter((item) => item.roles.includes(profile.role))
@@ -53,7 +58,7 @@ export default function StaffLayout() {
         <header className="staff-top">
           <span className="brand">Samgyup Chada</span>
           <span className="staff-user">
-            <span className="staff-identity">{profile.username}<span className="role"> · {ROLE_LABEL[profile.role] || profile.role}</span></span>
+            <button type="button" className="staff-identity" aria-label={`${profile.username}: change your password`} onClick={() => setPasswordOpen(true)}>{profile.username}<span className="role"> · {ROLE_LABEL[profile.role] || profile.role}</span></button>
             <LiveIndicator live={live} />
           </span>
           <button className="btn-link" type="button" onClick={logout}>Log out</button>
@@ -67,7 +72,14 @@ export default function StaffLayout() {
           ))}
         </nav>
 
-        <main className="staff-main"><Outlet /></main>
+        {/* A page that breaks shows its error here; the masthead and the nav keep working. */}
+        <main className="staff-main">
+          <ErrorBoundary key={location.pathname}>
+            <Suspense fallback={<Skeleton label="Loading the page" variant="rows" />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
+        </main>
 
         <nav className={`staff-bottom-nav ${adminLinks.length ? 'has-more' : ''}`} aria-label="Daily staff screens">
           {dailyLinks.map((item) => (
@@ -77,6 +89,8 @@ export default function StaffLayout() {
           ))}
           {adminLinks.length > 0 && <button type="button" className={inMore ? 'active' : ''} aria-expanded={moreOpen} onClick={() => setMoreOpen(true)}>More</button>}
         </nav>
+
+        {passwordOpen && <ChangePassword username={profile.username} onClose={() => setPasswordOpen(false)} />}
 
         {moreOpen && (
           <Modal title="More staff screens" onClose={() => setMoreOpen(false)}>

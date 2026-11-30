@@ -2,22 +2,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../supabaseClient.js'
 import Modal from '../../components/Modal.jsx'
 import { confirmDialog } from '../../components/dialogs.js'
-import { Disclosure, Field, Notice, PageToolbar, RadioCards, RecordCard, ResponsiveRecords, StatusChip } from '../../components/ui.jsx'
+import { Disclosure, Field, Notice, PageToolbar, RadioCards, RecordCard, ResponsiveRecords, Skeleton, StatusChip } from '../../components/ui.jsx'
 import { useAuth } from '../../auth/AuthContext.js'
 import { ROLE_LABEL } from '../../auth/roles.js'
+import { PASSWORD_MAX, PASSWORD_MIN, passwordProblem, usernameProblem } from '../../lib/rules.js'
+import { toast } from '../../components/toast.js'
 import './StaffAccounts.css'
 
-const USERNAME_RE = /^[a-z0-9._-]{3,30}$/ // same rule as the manage-staff function
 const ROLE_OPTIONS = [
   { key: 'staff', label: 'Staff', description: 'Dashboard, requests, reservations, and dish availability.' },
   { key: 'admin', label: 'Manager', description: 'Everything staff can do, plus tables, import, reports, accounts, and settings.' },
 ]
-
-function passwordProblem(password) {
-  return password.length < 8 || password.length > 72
-    ? 'The password must be 8 to 72 characters long.'
-    : ''
-}
 
 // Calls the manage-staff Edge Function. Returns '' on success, or a message to show.
 async function callManageStaff(body) {
@@ -49,7 +44,7 @@ function CreateAccountModal({ creating, onClose, onCreate }) {
     <Modal title="Create account" onClose={onClose}>
       <form onSubmit={submit}>
         <Field label="Username" hint="3–30 letters, numbers, dots, dashes or underscores" type="text" autoCapitalize="none" autoComplete="off" maxLength={30} autoFocus value={username} onChange={(event) => setUsername(event.target.value)} />
-        <Field label="Password" hint="8–72 characters" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+        <Field label="Password" hint={`${PASSWORD_MIN}–${PASSWORD_MAX} characters`} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
         <div className="field"><span>Role</span><RadioCards label="Role" items={ROLE_OPTIONS} value={role} onChange={setRole} /></div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn full" type="submit" disabled={creating}>{creating ? 'Creating…' : 'Create account'}</button>
@@ -116,7 +111,7 @@ function ResetModal({ user, onClose, onDone }) {
       <form onSubmit={submit}>
         <span className="dim">Account: {user.username}</span>
 
-        <Field label="New password" hint="8–72 characters" type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} error={error} />
+        <Field label="New password" hint={`${PASSWORD_MIN}–${PASSWORD_MAX} characters`} type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} error={error} />
         <button className="btn full" type="submit" disabled={busy}>
           {busy ? 'Saving…' : 'Save password'}
         </button>
@@ -133,7 +128,6 @@ export default function StaffAccounts() {
   const [users, setUsers] = useState(null)
   const [error, setError] = useState('') // problems loading the list
   const [actionError, setActionError] = useState('') // problems with a button press; a reload must not clear it
-  const [info, setInfo] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [busyId, setBusyId] = useState(null)
@@ -164,13 +158,8 @@ export default function StaffAccounts() {
 
   async function createAccount({ username: inputUsername, password, role }) {
     const username = inputUsername.trim().toLowerCase()
-    const problem = USERNAME_RE.test(username)
-      ? passwordProblem(password)
-      : 'The username must be 3 to 30 letters, numbers, dots, dashes, or underscores.'
-    if (problem) {
-      setInfo('')
-      return problem
-    }
+    const problem = usernameProblem(username) || passwordProblem(password)
+    if (problem) return problem
     setCreating(true)
     const message = await callManageStaff({
       action: 'create',
@@ -179,12 +168,9 @@ export default function StaffAccounts() {
       role,
     })
     setCreating(false)
-    if (message) {
-      setInfo('')
-      return message
-    }
+    if (message) return message
     setActionError('')
-    setInfo(`Account ${username} created. Give them the username and the password.`)
+    toast(`Account ${username} created. Give them the username and the password.`)
     load()
     return ''
   }
@@ -192,7 +178,6 @@ export default function StaffAccounts() {
   // Role and status are plain edits of the users row; the database rules decide if they are allowed.
   async function updateUser(u, changes, okMessage, reportError = true) {
     setBusyId(u.user_id)
-    setInfo('')
     const { data, error } = await supabase
       .from('users')
       .update(changes)
@@ -206,7 +191,7 @@ export default function StaffAccounts() {
       return message
     }
     setActionError('')
-    setInfo(okMessage)
+    toast(okMessage)
     load()
     return ''
   }
@@ -238,7 +223,6 @@ export default function StaffAccounts() {
 
   function openRole(user) {
     setActionError('')
-    setInfo('')
     setRoleFor(user)
   }
 
@@ -284,15 +268,14 @@ export default function StaffAccounts() {
 
   return (
     <>
-      <PageToolbar title="Staff accounts" action={<button className="btn" type="button" onClick={() => { setInfo(''); setActionError(''); setCreateOpen(true) }}>Create account</button>} />
-      {info && <div className="success">{info}</div>}
+      <PageToolbar title="Staff accounts" action={<button className="btn" type="button" onClick={() => { setActionError(''); setCreateOpen(true) }}>Create account</button>} />
       {(actionError || error) && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={load}>Try again</button>}>{actionError || error}</Notice>}
-      {users === null && !error && <p className="hint">Loading accounts…</p>}
+      {users === null && !error && <Skeleton label="Loading accounts" variant="rows" count={4} />}
       {users && records.length === 0 && <p className="empty-state">No staff accounts yet.</p>}
       {users && records.length > 0 && <ResponsiveRecords className="account-records" headers={['Username', 'Role', 'Actions']} records={records} />}
 
       <Disclosure label="How accounts work" className="acc-policy">
-        <p>Usernames use 3–30 letters, numbers, dots, dashes or underscores. Passwords are 8–72 characters. Staff cannot change their own password yet, so use Reset password if they forget it. Deactivated accounts lose access and are logged out within about a minute. You cannot change your own role or deactivate yourself.</p>
+        <p>Usernames use 3–30 letters, numbers, dots, dashes or underscores. Passwords are 8–72 characters. Everyone can change their own password by tapping their name at the top of the screen; use Reset password when someone forgets theirs. Deactivated accounts lose access and are logged out within about a minute. You cannot change your own role or deactivate yourself.</p>
       </Disclosure>
 
       {resetFor && (
@@ -303,7 +286,7 @@ export default function StaffAccounts() {
           onDone={(message) => {
             setResetFor(null)
             setActionError('')
-            setInfo(message)
+            toast(message)
           }}
         />
       )}

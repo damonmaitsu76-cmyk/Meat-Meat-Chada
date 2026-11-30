@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabaseClient.js'
+import { loginEmail } from '../lib/rules.js'
 import { AuthContext } from './AuthContext.js'
 
-// Supabase Auth needs an email, so the login screen turns "staff1" into "staff1@chada.app".
-const EMAIL_DOMAIN = 'chada.app'
 const RECHECK_MS = 60000 // how often a logged-in account is checked again
 
 export default function AuthProvider({ children }) {
@@ -85,8 +84,8 @@ export default function AuthProvider({ children }) {
 
   const signIn = useCallback(async (username, password) => {
     setAuthMessage('')
-    const email = `${username.trim().toLowerCase()}@${EMAIL_DOMAIN}`
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    // Supabase Auth needs an email, so "staff1" logs in as "staff1@chada.app" (see rules.js).
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(username), password })
     if (!error) return ''
     // Show Supabase's real reason for anything other than a plain wrong password
     // (e.g. "Email not confirmed"), so problems with an account are easy to spot.

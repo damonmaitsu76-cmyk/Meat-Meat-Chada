@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { confirmDialog } from '../../components/dialogs.js'
-import { EmptyState, Notice, StatusChip, Stepper } from '../../components/ui.jsx'
+import { toast } from '../../components/toast.js'
+import { EmptyState, Notice, Skeleton, StatusChip, Stepper } from '../../components/ui.jsx'
 import { supabase } from '../../supabaseClient.js'
 import { friendlyError } from '../../lib/errors.js'
 import { ghostOnLeave } from '../../lib/exitGhost.js'
 import { newToken } from '../../lib/token.js'
 import { groupByCategory, orderAgain } from '../../lib/tray.js'
+import { CATEGORY_OPTIONS, REQUEST_LABEL, REQUEST_STEPS } from '../../lib/vocab.js'
 import './QRMenu.css'
 
-const CATEGORIES = [
-  { key: 'meats', label: 'Meats' },
-  { key: 'sides', label: 'Sides' },
-  { key: 'drinks', label: 'Drinks' },
-  { key: 'add-on', label: 'Add-ons' },
-]
-const STATUS_ORDER = ['sent', 'accepted', 'ready', 'served']
-const STATUS_LABELS = { sent: 'Sent', accepted: 'Accepted', ready: 'Ready', served: 'Served', cancelled: 'Cancelled' }
+const CATEGORIES = CATEGORY_OPTIONS
 const MAX_QTY = 20
+const SEAT_FIRST = 'Ordering opens once staff seat your table. Please ask a staff member.'
 const MAX_LINES = 100 // different dishes in one request; the database allows the same
 const POLL_MS = 4000
 const MENU_POLL_MS = 10000
@@ -91,7 +87,7 @@ function MenuView({ items, tray, onAdd, onChangeQty, tableNumber }) {
   )
 }
 
-function TrayView({ itemsById, tray, note, setNote, notice, onChangeQty, onClear, onSend, sending, error, onBrowse }) {
+function TrayView({ itemsById, tray, note, setNote, notice, onChangeQty, onClear, onSend, sending, error, onBrowse, canOrder }) {
   const lines = Object.entries(tray)
     .map(([id, quantity]) => ({ id: Number(id), quantity, item: itemsById[id] }))
     .filter((line) => line.item)
@@ -153,9 +149,10 @@ function TrayView({ itemsById, tray, note, setNote, notice, onChangeQty, onClear
 
       {hasUnavailable && <p className="error">Remove dishes that are no longer available before sending.</p>}
       {tooMany && <p className="error">One request holds up to {MAX_LINES} different dishes. Remove some and send them in a second request.</p>}
+      {!canOrder && <Notice tone="warn">{SEAT_FIRST}</Notice>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="tray-submit" ref={ghostOnLeave}>
-        <button className="btn full" type="button" disabled={sending || hasUnavailable || tooMany} onClick={onSend}>
+        <button className="btn full" type="button" disabled={sending || hasUnavailable || tooMany || !canOrder} onClick={onSend}>
           {sending ? 'Sending…' : 'Send request'}
         </button>
       </div>
@@ -163,7 +160,7 @@ function TrayView({ itemsById, tray, note, setNote, notice, onChangeQty, onClear
   )
 }
 
-function StatusView({ qrToken, justSent, onOrderAgain }) {
+function StatusView({ qrToken, onOrderAgain }) {
   const [requests, setRequests] = useState(null)
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -190,25 +187,24 @@ function StatusView({ qrToken, justSent, onOrderAgain }) {
 
   return (
     <>
-      {justSent && <div className="success" role="status">Request sent. Your request number is <strong className="ticket">{justSent}</strong>.</div>}
       <h1 className="customer-title">Request status</h1>
       {error && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={() => { setRequests(null); setRefresh((value) => value + 1) }}>Try again</button>}>{error}</Notice>}
-      {requests === null && !error && <p className="hint">Loading requests…</p>}
+      {requests === null && !error && <Skeleton label="Loading your requests" variant="cards" count={2} />}
       {requests?.length === 0 && <EmptyState>No requests yet. Send one from your tray and it will show up here.</EmptyState>}
 
       <ul className="list request-list">
         {(requests || []).map((request) => {
-          const activeIndex = STATUS_ORDER.indexOf(request.status)
+          const activeIndex = REQUEST_STEPS.indexOf(request.status)
           return (
             <li key={request.request_number} className="request ticket-card">
               <div className="request-head">
                 <strong className="ticket">{request.request_number}</strong>
-                <StatusChip status={request.status}>{STATUS_LABELS[request.status] || request.status}</StatusChip>
+                <StatusChip status={request.status} />
               </div>
-              <ol className={`request-progress ${request.status === 'served' ? 'served' : ''}`} aria-label={`Request progress: ${STATUS_LABELS[request.status] || request.status}`}>
-                {STATUS_ORDER.map((status, index) => (
+              <ol className={`request-progress ${request.status === 'served' ? 'served' : ''}`} aria-label={`Request progress: ${REQUEST_LABEL[request.status] || request.status}`}>
+                {REQUEST_STEPS.map((status, index) => (
                   <li key={status} className={index <= activeIndex ? 'filled' : ''} aria-current={index === activeIndex ? 'step' : undefined}>
-                    <span className="sr-only">{STATUS_LABELS[status]}</span>
+                    <span className="sr-only">{REQUEST_LABEL[status]}</span>
                   </li>
                 ))}
               </ol>
@@ -239,7 +235,6 @@ export default function QRMenu() {
   const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
-  const [justSent, setJustSent] = useState('')
   const [trayNotice, setTrayNotice] = useState('')
   // One token per tray. If the reply to "Send request" is lost and the guest taps again, the
   // database sees the same token and returns the first request instead of making a second one.
@@ -306,7 +301,6 @@ export default function QRMenu() {
     attemptRef.current = null
     setTray(result.tray)
     setTrayNotice(skipped > 0 ? `${skipped} ${skipped === 1 ? 'dish is' : 'dishes are'} out for now, so ${skipped === 1 ? 'it was' : 'they were'} left out.` : '')
-    setJustSent('')
     setView('tray')
   }
 
@@ -335,6 +329,10 @@ export default function QRMenu() {
       setSendError('Your tray is empty. Add a dish to send a request.')
       return
     }
+    if (menu?.can_order === false) {
+      setSendError(SEAT_FIRST)
+      return
+    }
     if (items.length > MAX_LINES) {
       setSendError(`One request holds up to ${MAX_LINES} different dishes. Remove some and send them in a second request.`)
       return
@@ -357,12 +355,11 @@ export default function QRMenu() {
     attemptRef.current = null
     setTray({})
     setNote('')
-    setJustSent(data.request_number)
+    toast(`Request ${data.request_number} sent. Follow it here.`)
     setView('status')
   }
 
   function go(next) {
-    if (next !== 'status') setJustSent('')
     if (next !== 'tray') setTrayNotice('')
     setView(next)
   }
@@ -376,7 +373,7 @@ export default function QRMenu() {
             <p>{loadError}</p>
             {validToken && <button type="button" className="btn secondary" onClick={loadMenu}>Try again</button>}
           </>
-        ) : <><h1 className="sr-only">Menu</h1><p>Loading menu…</p></>}
+        ) : <><h1 className="sr-only">Menu</h1><Skeleton label="Loading the menu" variant="rows" /></>}
       </main>
     )
   }
@@ -390,9 +387,10 @@ export default function QRMenu() {
       {/* The status view has no paper sheet: its tickets sit on the red, like a reservation's. */}
       <main className={`content ${view === 'tray' ? 'tray-content' : ''} ${view === 'status' ? 'content-ground' : ''}`.replace(/\s+/g, ' ').trim()}>
         {fetchError && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={loadMenu}>Refresh menu</button>}>{fetchError}</Notice>}
+        {view === 'menu' && menu.can_order === false && <Notice tone="warn">{SEAT_FIRST}</Notice>}
         {view === 'menu' && <MenuView items={menu.items} tray={tray} onAdd={addItem} onChangeQty={changeQty} tableNumber={menu.table_number} />}
-        {view === 'tray' && <TrayView itemsById={itemsById} tray={tray} note={note} setNote={changeNote} notice={trayNotice} onChangeQty={changeQty} onClear={clearTray} onSend={sendRequest} sending={sending} error={sendError} onBrowse={() => go('menu')} />}
-        {view === 'status' && <StatusView qrToken={qrToken} justSent={justSent} onOrderAgain={reorder} />}
+        {view === 'tray' && <TrayView itemsById={itemsById} tray={tray} note={note} setNote={changeNote} notice={trayNotice} onChangeQty={changeQty} onClear={clearTray} onSend={sendRequest} sending={sending} error={sendError} onBrowse={() => go('menu')} canOrder={menu.can_order !== false} />}
+        {view === 'status' && <StatusView qrToken={qrToken} onOrderAgain={reorder} />}
       </main>
       {view === 'menu' && trayCount > 0 && (
         <div className="menu-review" ref={ghostOnLeave}>

@@ -49,8 +49,7 @@
 }
 @keyframes sheet-leave { to { transform: translateY(100%); } }
 @keyframes dock-out { to { translate: 0 calc(100% + var(--s8)); } }
-@keyframes edge-in { from { opacity: 0.25; scale: 0.82; } }
-@keyframes edge-out { to { opacity: 0.25; scale: 0.82; } }
+@keyframes toast-leave { to { opacity: 0; transform: translateY(calc(var(--s4) * -1)) scale(0.96); } }
 @keyframes notice-leave {
   from { height: var(--leave-height); }
   to { height: 0; margin-block: 0; padding-block: 0; opacity: 0; }
@@ -91,6 +90,8 @@
 /* A dismissed notice folds away and the content below slides up to meet it. --leave-height is its
    own height, set by Notice, because a height cannot animate from auto in every browser. */
 .notice.leaving { overflow: hidden; animation: notice-leave var(--t-exit) forwards; }
+/* A toast slides back up and out, quicker than it came. */
+.toast.leaving { animation: toast-leave var(--t-exit) forwards; }
 
 /* ---------- lists and grids: each row arrives a beat after the one before ---------- */
 .menu-list > li, .mm-list > li, .tm-list > li, .attention-list > li, .rep-list > li,
@@ -118,12 +119,15 @@
 
 /* ---------- state changes ---------- */
 .status-chip, .tag { animation: stamp var(--t-press) backwards; }
-.filter-tab.active, .chip.active, .radio-card.selected, .day.selected, .slot.selected, .menu-tabs .tab.active,
+.filter-tab.active, .chip.active, .radio-card.selected, .week-day.selected, .week-later.selected, .slot.selected, .menu-tabs .tab.active,
 .bottom-nav button.active, .staff-bottom-nav a.active, .staff-bottom-nav button.active, .staff-nav a.active,
 .stepper { animation: pop var(--t-press); }
 .error { animation: shake var(--t-slow); }
 .success, .notice { animation: drop var(--t-slow) backwards; }
 .empty-state { animation: rise var(--t-print) backwards; }
+/* Skeletons wait a moment before they fade in, so a quick load never flashes grey. They never pulse. */
+.skeleton { animation: fade var(--t-slow) 160ms backwards; }
+.toast { animation: drop var(--t-slow) var(--ease-spring) backwards; }
 .request-progress li.filled::after { animation: bar-fill 620ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 120ms); }
 .tm-qr img { animation: stamp 520ms var(--ease-spring) backwards; }
 
@@ -173,21 +177,9 @@
 .field > span, .field input, .field select, .field textarea, .search { transition: color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast); }
 .filter-tab, .segmented-option { transition: color var(--t-fast); }
 .filter-tab::after, .segmented-option::after { transition: transform var(--t-slow); }
-.radio-card, .day, .slot, .chip, .tab { transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-press); }
-.radio-card:active, .day:active, .slot:active:not(:disabled), .chip:active { transform: scale(0.97); }
+.radio-card, .week-day, .week-later, .slot, .chip, .tab { transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-press); }
+.radio-card:active, .week-day:active, .week-later:active, .slot:active:not(:disabled), .chip:active { transform: scale(0.97); }
 .stepper button { transition: transform var(--t-press), background var(--t-fast); }
-.day-nav { transition: opacity var(--t-fast), transform var(--t-press); }
-.day-nav:active { transform: scale(0.9); }
-/* The dates are a carousel: the cards at either edge shrink and fade as they leave the track, and
-   grow back as they arrive. The effect sits on each cell, so a selected day keeps its own pop.
-   Browsers without scroll-driven animation fade the edges of the track instead (Reserve.css). */
-@supports (animation-timeline: view()) {
-  .day-cell {
-    animation: edge-in linear both, edge-out linear both;
-    animation-timeline: view(inline), view(inline);
-    animation-range: entry 0% entry 100%, exit 0% exit 100%;
-  }
-}
 .stepper button:active:not(:disabled) { transform: scale(0.84); }
 .switch::after { transition: transform var(--t-press), width var(--t-fast); }
 .file-drop { transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-press); }

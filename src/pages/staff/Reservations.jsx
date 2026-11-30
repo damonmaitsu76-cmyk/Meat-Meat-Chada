@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../supabaseClient.js'
 import { promptDialog } from '../../components/dialogs.js'
+import { toast } from '../../components/toast.js'
 import Modal from '../../components/Modal.jsx'
-import { EmptyState, FilterTabs, Notice, PageToolbar, RadioCards, RecordCard, ResponsiveRecords, StatusChip } from '../../components/ui.jsx'
+import { EmptyState, FilterTabs, Notice, PageToolbar, RadioCards, RecordCard, ResponsiveRecords, Skeleton, StatusChip } from '../../components/ui.jsx'
 import { dayLabel, fmtTime, manilaDate, shiftDate, startMs } from '../../lib/dates.js'
 import { displayName } from '../../lib/format.js'
+import { smsHref } from '../../lib/reservationSms.js'
 import useDismissed, { noShowKey } from '../../lib/useDismissed.js'
+import { RESERVATION_OPEN, isOpenReservation } from '../../lib/vocab.js'
 import './Reservations.css'
 
 const FILTERS = [
@@ -13,30 +16,19 @@ const FILTERS = [
   { key: 'approved', label: 'Approved' },
   { key: 'history', label: 'History' },
 ]
-const STATUS_LABEL = {
-  pending: 'Pending', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled', arrived: 'Arrived', auto_cancelled: 'No-show',
-}
-const OPEN_STATUSES = ['pending', 'approved']
 const HISTORY_DAYS = 7
 const NOTICE_HOURS = 2
 const SAFETY_POLL_MS = 30000
 let channelSeq = 0
 
-// Opens the phone's messaging app. For a pending request the text is already written, so staff
-// check that a real person is behind the booking before they approve it.
-function smsHref(reservation, today) {
-  const number = String(reservation.contact_number || '').replace(/[^+0-9]/g, '')
-  if (reservation.status !== 'pending') return `sms:${number}`
-  const when = `${dayLabel(reservation.reservation_date, today)} at ${fmtTime(reservation.reservation_time)}`
-  const text = `Hi ${displayName(reservation.customer_name)}, this is Samgyup Chada. Please reply YES to confirm your table for ${reservation.guest_count} (${when}).`
-  return `sms:${number}?&body=${encodeURIComponent(text)}`
-}
+const CONTACT_LABEL = { pending: 'Text {n} to confirm', approved: 'Text the ID to {n}' }
 
-// A phone number that was masked after the retention period has no digits and shows nothing.
+// A phone number removed after the retention period is empty, and shows nothing.
 function ContactLink({ reservation, today, className }) {
-  const number = String(reservation.contact_number || '')
-  if (!/\d/.test(number)) return null
-  return <a className={className} href={smsHref(reservation, today)}>{reservation.status === 'pending' ? `Text ${number} to confirm` : number}</a>
+  const number = reservation.contact_number
+  if (!number) return null
+  const label = (CONTACT_LABEL[reservation.status] || '{n}').replace('{n}', number)
+  return <a className={className} href={smsHref(reservation, today)}>{label}</a>
 }
 
 export default function Reservations() {
@@ -44,7 +36,6 @@ export default function Reservations() {
   const [tables, setTables] = useState([])
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
-  const [info, setInfo] = useState('')
   const [filter, setFilter] = useState('pending')
   const [search, setSearch] = useState('')
   const [tablePicker, setTablePicker] = useState(null)
@@ -60,7 +51,7 @@ export default function Reservations() {
     const since = shiftDate(manilaDate(), -HISTORY_DAYS)
     return supabase
       .from('reservations')
-      .select('reservation_id, reservation_code, customer_name, contact_number, guest_count, reservation_date, reservation_time, status, updated_at, restaurant_tables(table_number)')
+      .select('reservation_id, reservation_code, customer_name, contact_number, guest_count, reservation_date, reservation_time, status, decline_reason, updated_at, restaurant_tables(table_number)')
       .or(`status.in.(pending,approved),reservation_date.gte.${since}`)
       .order('reservation_date', { ascending: true })
       .order('reservation_time', { ascending: true })
@@ -95,20 +86,31 @@ export default function Reservations() {
     return () => clearInterval(timer)
   }, [])
 
+  // message(data) is the toast text, or { text, action } for a toast with a button.
   async function act(reservation, call, message) {
     setBusyId(reservation.reservation_id)
     const { data, error: actionFailure } = await call()
     setBusyId(null)
     setActionError(actionFailure ? actionFailure.message : '')
-    setInfo(actionFailure ? '' : message(data))
+    if (!actionFailure) {
+      const result = message(data)
+      if (typeof result === 'string') toast(result)
+      else toast(result.text, { action: result.action })
+    }
     load()
   }
 
+  // After approving, the toast offers to text the guest their reservation ID straight away.
   function approve(reservation, picked = '') {
     act(reservation, () => supabase.rpc('approve_reservation', {
       p_reservation_id: reservation.reservation_id,
       p_table_id: picked ? Number(picked) : null,
-    }), (data) => `Approved ${displayName(reservation.customer_name)} for Table ${data.table_number}.`)
+    }), (data) => {
+      const text = `Approved ${displayName(reservation.customer_name)} for Table ${data.table_number}.`
+      if (!reservation.contact_number) return text
+      const approved = { ...reservation, status: 'approved', reservation_code: data.reservation_code }
+      return { text, action: { label: 'Text the ID', href: smsHref(approved, manilaDate()) } }
+    })
   }
 
   async function decline(reservation) {
@@ -131,9 +133,8 @@ export default function Reservations() {
   // The list is read fresh because the tables loaded at the start can be out of date.
   async function openArrivePicker(reservation) {
     setActionError('')
-    setInfo('')
     const { data, error: tablesError } = await supabase
-      .from('restaurant_tables')
+      .from('tables_now')
       .select('table_id, table_number, capacity')
       .eq('is_active', true)
       .eq('status', 'available')
@@ -152,14 +153,14 @@ export default function Reservations() {
   const all = rows || []
   const today = manilaDate(new Date(now))
   const query = search.trim().toLowerCase()
-  const matchesFilter = (reservation, key) => key === 'history' ? !OPEN_STATUSES.includes(reservation.status) : reservation.status === key
+  const matchesFilter = (reservation, key) => key === 'history' ? !isOpenReservation(reservation.status) : reservation.status === key
   const count = (key) => all.filter((reservation) => matchesFilter(reservation, key)).length
   let visible = query
     ? all.filter((reservation) => [reservation.reservation_code, reservation.customer_name, reservation.contact_number].some((value) => String(value || '').toLowerCase().includes(query)))
     : all.filter((reservation) => matchesFilter(reservation, filter))
   if (!query && filter === 'history') visible = visible.slice().reverse()
 
-  const noShows = all.filter((reservation) => reservation.status === 'auto_cancelled' && now - new Date(reservation.updated_at).getTime() < NOTICE_HOURS * 3600 * 1000 && !dismissed.includes(noShowKey(reservation)))
+  const noShows = all.filter((reservation) => reservation.status === 'no_show' && now - new Date(reservation.updated_at).getTime() < NOTICE_HOURS * 3600 * 1000 && !dismissed.includes(noShowKey(reservation)))
 
   function actionsFor(reservation) {
     const busy = busyId === reservation.reservation_id
@@ -187,7 +188,7 @@ export default function Reservations() {
   }
 
   // Only pending and approved bookings have actions. History has none, so its column is left out.
-  const hasActions = visible.some((reservation) => OPEN_STATUSES.includes(reservation.status))
+  const hasActions = visible.some((reservation) => RESERVATION_OPEN.includes(reservation.status))
   const headers = ['ID', 'Guest', 'Party', 'When', 'Table', 'Status', ...(hasActions ? ['Actions'] : [])]
 
   const records = visible.map((reservation) => {
@@ -197,7 +198,7 @@ export default function Reservations() {
     const name = displayName(reservation.customer_name)
     const when = `${dayLabel(reservation.reservation_date, today)} ${fmtTime(reservation.reservation_time)}`
     const guest = <span>{name}<ContactLink reservation={reservation} today={today} className="sub contact-link" /></span>
-    const status = <StatusChip status={reservation.status}>{STATUS_LABEL[reservation.status]}</StatusChip>
+    const status = <StatusChip status={reservation.status} />
     const phoneMeta = <><span>{tableNo ? `Table ${tableNo}` : 'Auto table'} · </span><span className="ticket">{reservation.reservation_code}</span><ContactLink reservation={reservation} today={today} className="contact-link" /></>
     const card = (
       <RecordCard
@@ -208,7 +209,7 @@ export default function Reservations() {
         status={status}
         actions={actionsFor(reservation)}
       >
-        {reservation.status === 'declined' && reservation.decline_reason && <p className="decline-line">{reservation.decline_reason}</p>}
+        {reservation.decline_reason && <p className="decline-line">{reservation.decline_reason}</p>}
       </RecordCard>
     )
     const whenCell = <span>{dayLabel(reservation.reservation_date, today)}<span className="sub">{fmtTime(reservation.reservation_time)}{late ? ' · Time passed' : ''}</span></span>
@@ -242,9 +243,8 @@ export default function Reservations() {
         <FilterTabs label="Reservation filters" items={FILTERS.map((item) => ({ ...item, count: count(item.key) }))} value={query ? '' : filter} onChange={(key) => { setSearch(''); setFilter(key) }} />
         <input className="search" type="search" aria-label="Search reservations by ID, name, or phone" placeholder="Search by ID, name, or phone" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
-      {info && <div className="success" role="status">{info}</div>}
       {(actionError || error) && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={load}>Try again</button>}>{actionError || error}</Notice>}
-      {rows === null && !error && <p className="hint">Loading reservations…</p>}
+      {rows === null && !error && <Skeleton label="Loading reservations" variant="cards" />}
       {rows && query && records.length === 0 && <EmptyState>No reservation matches your search. Check the ID, name, or phone and try again.</EmptyState>}
       {records.length > 0 && <ResponsiveRecords className={`reservation-records ${hasActions ? '' : 'no-actions'}`.trim()} headers={headers} records={records} />}
       {tablePicker && (

@@ -1,21 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../supabaseClient.js'
 import { confirmDialog } from '../../components/dialogs.js'
-import { EmptyState, Notice, PageToolbar, RecordCard } from '../../components/ui.jsx'
+import { EmptyState, Notice, PageToolbar, RecordCard, Skeleton } from '../../components/ui.jsx'
 import { plural } from '../../lib/floor.js'
 import { formatDuration } from '../../lib/format.js'
+import { REQUEST_LABEL, REQUEST_NEXT, REQUEST_OPEN } from '../../lib/vocab.js'
 import './RequestQueue.css'
 
-const NEXT = {
-  sent: { status: 'accepted', label: 'Accept', bulk: 'Accept all' },
-  accepted: { status: 'ready', label: 'Mark ready', bulk: 'Mark all ready' },
-  ready: { status: 'served', label: 'Mark served', bulk: 'Mark all served' },
-}
-const GROUPS = [
-  { status: 'sent', label: 'New' },
-  { status: 'accepted', label: 'Accepted' },
-  { status: 'ready', label: 'Ready' },
-]
+const NEXT = REQUEST_NEXT
+// One column per open status, in order, with the same words the guests see.
+const GROUPS = REQUEST_OPEN.map((status) => ({ status, label: REQUEST_LABEL[status] }))
 const LATE_MINUTES = 5
 const SAFETY_POLL_MS = 30000
 const SERVED_HOURS = 12
@@ -103,7 +97,7 @@ export default function RequestQueue() {
         'request_id, request_number, status, note, created_at, served_at, ' +
           'restaurant_tables(table_number), request_items(item_name, quantity)'
       )
-      .or(`status.in.(sent,accepted,ready),and(status.eq.served,created_at.gte.${since})`)
+      .or(`status.in.(${REQUEST_OPEN.join(',')}),and(status.eq.served,created_at.gte.${since})`)
       .order('created_at', { ascending: true })
       .then(({ data, error: loadError }) => {
         if (loadError) setError(loadError.message)
@@ -146,14 +140,14 @@ export default function RequestQueue() {
   async function reject(request) {
     const ok = await confirmDialog({
       title: `Reject ${request.request_number}?`,
-      message: 'The table sees this request as cancelled.',
+      message: 'The table sees this request as rejected.',
       confirmLabel: 'Reject request',
       cancelLabel: 'Keep it',
       danger: true,
     })
     if (!ok) return
     setBusyId(request.request_id)
-    const { error: rejectError } = await supabase.rpc('cancel_refill_request', { p_request_id: request.request_id })
+    const { error: rejectError } = await supabase.rpc('reject_refill_request', { p_request_id: request.request_id })
     setBusyId(null)
     setActionError(rejectError ? rejectError.message : '')
     load()
@@ -193,7 +187,7 @@ export default function RequestQueue() {
       <PageToolbar title="Request queue" live={live} />
 
       {(actionError || error) && <Notice tone="warn" action={<button className="btn secondary small" type="button" onClick={load}>Try again</button>}>{actionError || error}</Notice>}
-      {requests === null && !error && <p className="hint">Loading requests…</p>}
+      {requests === null && !error && <Skeleton label="Loading requests" variant="cards" />}
       {requests && !error && activeGroups.length === 0 && <EmptyState>No open requests. New ones show up here as soon as a table sends one.</EmptyState>}
 
       {activeGroups.length > 0 && (

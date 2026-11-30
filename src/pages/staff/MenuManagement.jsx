@@ -2,17 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../supabaseClient.js'
 import { confirmDialog } from '../../components/dialogs.js'
 import Modal from '../../components/Modal.jsx'
-import { EmptyState, Field, Notice, PageToolbar, Segmented, Switch } from '../../components/ui.jsx'
+import { toast } from '../../components/toast.js'
+import { EmptyState, Field, Notice, PageToolbar, Segmented, Skeleton, Switch } from '../../components/ui.jsx'
 import { useAuth } from '../../auth/AuthContext.js'
 import { ADMIN_ROLES } from '../../auth/roles.js'
+import { DISH_NAME_MAX } from '../../lib/rules.js'
+import { CATEGORY_OPTIONS } from '../../lib/vocab.js'
 import './MenuManagement.css'
 
-const CATEGORIES = [
-  { key: 'meats', label: 'Meats' },
-  { key: 'sides', label: 'Sides' },
-  { key: 'drinks', label: 'Drinks' },
-  { key: 'add-on', label: 'Add-ons' },
-]
+const CATEGORIES = CATEGORY_OPTIONS
 const SAFETY_POLL_MS = 30000 // in case the live connection silently drops
 
 let channelSeq = 0
@@ -38,7 +36,7 @@ function AddDishModal({ adding, onClose, onAdd }) {
   return (
     <Modal title="Add dish" onClose={onClose}>
       <form onSubmit={submit}>
-        <Field label="Dish name" type="text" maxLength={80} required autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+        <Field label="Dish name" type="text" maxLength={DISH_NAME_MAX} required autoFocus value={name} onChange={(event) => setName(event.target.value)} />
         <div className="field"><span>Category</span><Segmented label="Category" items={CATEGORIES} value={category} onChange={setCategory} /></div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn full" type="submit" disabled={adding}>{adding ? 'Adding…' : 'Add dish'}</button>
@@ -54,7 +52,6 @@ export default function MenuManagement() {
   const [items, setItems] = useState(null)
   const [error, setError] = useState('') // problems loading the list
   const [actionError, setActionError] = useState('') // problems with a button press; a reload must not clear it
-  const [info, setInfo] = useState('')
   const [live, setLive] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [addOpen, setAddOpen] = useState(false)
@@ -93,7 +90,6 @@ export default function MenuManagement() {
   }, [load])
 
   async function toggle(item) {
-    setInfo('')
     setBusyId(item.item_id)
     // switch right away; the reload below puts things right if the change was refused
     setItems((list) =>
@@ -111,7 +107,6 @@ export default function MenuManagement() {
   async function addDish({ name: dishName, category }) {
     const name = dishName.trim()
     if (!name) {
-      setInfo('')
       return 'Enter a dish name.'
     }
     setAdding(true)
@@ -120,11 +115,10 @@ export default function MenuManagement() {
       .insert({ item_name: name, category })
     setAdding(false)
     if (error) {
-      setInfo('')
       return friendly(error)
     }
     setActionError('')
-    setInfo(`${name} added.`)
+    toast(`${name} added.`)
     load()
     return ''
   }
@@ -132,7 +126,6 @@ export default function MenuManagement() {
   async function saveEdit() {
     const name = edit.name.trim()
     if (!name) {
-      setInfo('')
       setActionError('Enter a dish name.')
       return
     }
@@ -144,12 +137,11 @@ export default function MenuManagement() {
       .select('item_id')
     setBusyId(null)
     if (error || data.length === 0) {
-      setInfo('')
       setActionError(error ? friendly(error) : 'The change was not saved. Check your account role.')
       return
     }
     setActionError('')
-    setInfo(`${name} saved.`)
+    toast(`${name} saved.`)
     setEdit(null)
     load()
   }
@@ -165,7 +157,6 @@ export default function MenuManagement() {
       return
     }
     setBusyId(item.item_id)
-    setInfo('')
     const { data, error } = await supabase
       .from('menu_items')
       .delete()
@@ -177,7 +168,7 @@ export default function MenuManagement() {
       return
     }
     setActionError('')
-    setInfo(`${item.item_name} deleted.`)
+    toast(`${item.item_name} deleted.`)
     load()
   }
 
@@ -192,13 +183,12 @@ export default function MenuManagement() {
       <PageToolbar
         title="Menu"
         live={live}
-        action={canEdit && <button className="btn" type="button" onClick={() => { setInfo(''); setActionError(''); setAddOpen(true) }}>Add dish</button>}
+        action={canEdit && <button className="btn" type="button" onClick={() => { setActionError(''); setAddOpen(true) }}>Add dish</button>}
       />
 
       {addOpen && <AddDishModal adding={adding} onClose={() => setAddOpen(false)} onAdd={addDish} />}
-      {info && <div className="success">{info}</div>}
       {(actionError || error) && <Notice tone="warn" action={!items ? <button className="btn secondary small" type="button" onClick={load}>Try again</button> : undefined}>{actionError || error}</Notice>}
-      {items === null && !error && <p className="hint">Loading dishes…</p>}
+      {items === null && !error && <Skeleton label="Loading dishes" variant="rows" count={8} />}
 
       {items && (
         <input
@@ -234,7 +224,7 @@ export default function MenuManagement() {
                     <li key={item.item_id} className={`mm-row ${item.is_available ? '' : 'mm-off'}`}>
                       {editing ? (
                         <div className="mm-edit">
-                          <input className="mm-edit-input" type="text" maxLength={80} aria-label="Dish name" value={edit.name} onChange={(event) => setEdit({ ...edit, name: event.target.value })} />
+                          <input className="mm-edit-input" type="text" maxLength={DISH_NAME_MAX} aria-label="Dish name" value={edit.name} onChange={(event) => setEdit({ ...edit, name: event.target.value })} />
                           <Segmented label="Category" items={CATEGORIES} value={edit.category} onChange={(category) => setEdit({ ...edit, category })} />
                           <div className="mm-actions">
                             <button className="btn small" type="button" disabled={busy} onClick={saveEdit}>Save</button>

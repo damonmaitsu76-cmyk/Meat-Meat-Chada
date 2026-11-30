@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../../supabaseClient.js'
 import { confirmDialog } from '../../components/dialogs.js'
-import { Field, StatusChip, Stepper } from '../../components/ui.jsx'
+import ContactLine from '../../components/ContactLine.jsx'
+import { Field, Skeleton, StatusChip, Stepper } from '../../components/ui.jsx'
 import { fmtDate, fmtTime, manilaDate, shiftDate } from '../../lib/dates.js'
 import { friendlyError } from '../../lib/errors.js'
 import { normalizePhone } from '../../lib/phone.js'
+import usePublicInfo, { hasContact } from '../../lib/publicInfo.js'
+import { MAX_DAYS_AHEAD, MAX_TABLE_SEATS } from '../../lib/rules.js'
+import { RESERVATION_LABEL, isOpenReservation } from '../../lib/vocab.js'
 import { showTransition } from '../../lib/viewTransition.js'
 import DayStrip from './DayStrip.jsx'
 import Slip from './Slip.jsx'
@@ -14,15 +19,13 @@ import './Reserve.css'
 
 const STORAGE_KEY = 'chada_reservation'
 const POLL_MS = 5000
-const MAX_DAYS_AHEAD = 60
 
-const STATUS = {
-  pending: { label: 'Pending', text: '' },
-  approved: { label: 'Approved', text: 'Show this ID to the staff when you arrive.' },
-  declined: { label: 'Declined', text: '' },
-  cancelled: { label: 'Cancelled', text: '' },
-  arrived: { label: 'Arrived', text: '' },
-  auto_cancelled: { label: 'Released', text: 'You did not arrive in time, so the table was released.' },
+// What the guest reads under each status. The status words themselves come from vocab.js.
+const STATUS_TEXT = {
+  approved: 'Show this ID to the staff when you arrive.',
+  no_show: 'You did not arrive within the grace period, so the table was released.',
+  cancelled_by_staff: 'The restaurant cancelled this booking.',
+  cancelled_by_guest: 'You cancelled this booking.',
 }
 
 // What this phone remembers about its reservation: the ID and the last 4 digits of the phone
@@ -49,6 +52,9 @@ function normalizeCode(raw) {
 }
 
 function ReservationForm({ onCreated }) {
+  const info = usePublicInfo()
+  // The biggest party one table seats. Until it loads, the most any table can seat.
+  const maxGuests = info?.maxPartySize > 0 ? info.maxPartySize : MAX_TABLE_SEATS
   const [today] = useState(() => manilaDate())
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
@@ -61,17 +67,18 @@ function ReservationForm({ onCreated }) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  const slotsKey = date && Number.isInteger(guests) && guests >= 1 ? `${date}|${guests}|${tick}` : ''
+  const partySize = Math.min(guests, maxGuests)
+  const slotsKey = date && Number.isInteger(partySize) && partySize >= 1 ? `${date}|${partySize}|${tick}` : ''
 
   useEffect(() => {
     if (!slotsKey) return
     let cancelled = false
-    supabase.rpc('get_open_slots', { p_date: date, p_guests: guests }).then(({ data, error: slotError }) => {
+    supabase.rpc('get_open_slots', { p_date: date, p_guests: partySize }).then(({ data, error: slotError }) => {
       if (cancelled) return
       setSlotResult({ key: slotsKey, slots: data || [], error: friendlyError(slotError) })
     })
     return () => { cancelled = true }
-  }, [slotsKey, date, guests])
+  }, [slotsKey, date, partySize])
 
   const loaded = slotsKey && slotResult?.key === slotsKey ? slotResult : null
   const slotsLoading = Boolean(slotsKey) && !loaded
@@ -94,8 +101,8 @@ function ReservationForm({ onCreated }) {
     if (!name.trim()) nextErrors.name = 'Enter your name.'
     if (!contact.trim()) nextErrors.contact = 'Enter a contact number.'
     else if (!phone) nextErrors.contact = 'Enter a valid Philippine mobile number, like 0917 123 4567.'
-    if (!Number.isInteger(guests) || guests < 1 || guests > 50) nextErrors.guests = 'Choose between 1 and 50 guests.'
-    if (!date || date < today || date > shiftDate(today, MAX_DAYS_AHEAD)) nextErrors.date = 'Choose a date within the next 60 days.'
+    if (!Number.isInteger(guests) || guests < 1 || guests > maxGuests) nextErrors.guests = `Choose between 1 and ${maxGuests} guests.`
+    if (!date || date < today || date > shiftDate(today, MAX_DAYS_AHEAD)) nextErrors.date = `Choose a date within the next ${MAX_DAYS_AHEAD} days.`
     if (!chosenTime) nextErrors.time = 'Choose an open time.'
     setFieldErrors(nextErrors)
     setError('')
@@ -105,7 +112,7 @@ function ReservationForm({ onCreated }) {
     const { data, error: submitError } = await supabase.rpc('submit_reservation', {
       p_name: name.trim(),
       p_contact: phone,
-      p_guests: guests,
+      p_guests: Math.min(guests, maxGuests),
       p_date: date,
       p_time: chosenTime,
     })
@@ -130,8 +137,14 @@ function ReservationForm({ onCreated }) {
 
         <div className="guests" role="group" aria-labelledby="reservation-guests-label">
           <span id="reservation-guests-label" className="block-label">Guests</span>
-          <Stepper value={guests} min={1} max={50} label="guests" onChange={(delta) => updateField('guests', setGuests, Math.min(50, Math.max(1, guests + delta)))} />
+          <Stepper value={Math.min(guests, maxGuests)} min={1} max={maxGuests} label="guests" onChange={(delta) => updateField('guests', setGuests, Math.min(maxGuests, Math.max(1, Math.min(guests, maxGuests) + delta)))} />
         </div>
+        {guests >= maxGuests && (
+          <div className="big-group">
+            <p className="hint">Our biggest table seats {maxGuests}. For a bigger group, contact us and we will set it up.</p>
+            {hasContact(info) ? <ContactLine /> : <p className="hint">Please ask the restaurant directly.</p>}
+          </div>
+        )}
         {fieldErrors.guests && <small className="field-error block-error" role="alert">{fieldErrors.guests}</small>}
 
         <div className="block">
@@ -150,7 +163,7 @@ function ReservationForm({ onCreated }) {
           <legend className="block-label">Time</legend>
           {loaded?.error && <div className="time-error"><p className="error">{loaded.error}</p><button type="button" className="btn secondary small" onClick={() => setTick((value) => value + 1)}>Try again</button></div>}
           {slots.length > 0 && <TimeBoard slots={slots} loading={slotsLoading} chosen={chosenTime} onChoose={(slotTime) => updateField('time', setTime, slotTime)} />}
-          {slotsLoading && slots.length === 0 && <p className="field-hint">Loading times…</p>}
+          {slotsLoading && slots.length === 0 && <Skeleton label="Loading open times" variant="times" />}
           {noOpenSlots && <p className="hint">No tables are open for this party size on this date. Try another date.</p>}
           {fieldErrors.time && <small className="field-error block-error" id="reservation-time-error" role="alert">{fieldErrors.time}</small>}
         </fieldset>
@@ -185,9 +198,10 @@ function ReservationForm({ onCreated }) {
         />
       </section>
 
-      <Slip date={date} time={chosenTime} guests={guests} />
+      <Slip date={date} time={chosenTime} guests={partySize} />
       {error && <p className="error" role="alert">{error}</p>}
       <p className="hint">We use your name and number only to confirm your booking, and we remove your number from our records after 60 days.</p>
+      <ContactLine lead="Questions?" className="form-contact" />
       <button className="btn full" type="submit" disabled={submitting}>
         {submitting ? 'Sending…' : 'Send reservation request'}
       </button>
@@ -195,7 +209,17 @@ function ReservationForm({ onCreated }) {
   )
 }
 
-function LookupForm({ onFound }) {
+function LookupForm({ onFound, focusOnOpen }) {
+  const codeRef = useRef(null)
+  const formRef = useRef(null)
+
+  // /reserve#lookup (the landing page's "Have a reservation ID?") opens here, not at the top.
+  useEffect(() => {
+    if (!focusOnOpen) return
+    formRef.current?.scrollIntoView({ block: 'start' })
+    codeRef.current?.focus({ preventScroll: true })
+  }, [focusOnOpen])
+
   const [value, setValue] = useState('')
   const [last4, setLast4] = useState('')
   const [error, setError] = useState('')
@@ -222,12 +246,13 @@ function LookupForm({ onFound }) {
   }
 
   return (
-    <form className="lookup-stub" onSubmit={onSubmit} noValidate>
+    <form className="lookup-stub" id="lookup" ref={formRef} onSubmit={onSubmit} noValidate>
       <h2>Have a reservation ID?</h2>
       <div className="lookup">
         <label className="field lookup-field" htmlFor="lookup-code">
           <span>Reservation ID</span>
           <input
+            ref={codeRef}
             id="lookup-code"
             className="ticket"
             type="text"
@@ -297,17 +322,17 @@ function StatusCard({ code, last4, onReset }) {
   }
 
   const reservation = state?.code === code ? state.data : undefined
-  if (reservation === undefined) return <div className="res-card">{error ? <><p className="error" role="alert">{error}</p><button className="btn secondary" type="button" onClick={load}>Try again</button></> : <p className="hint">Loading reservation…</p>}</div>
+  if (reservation === undefined) return <div className="res-card">{error ? <><p className="error" role="alert">{error}</p><button className="btn secondary" type="button" onClick={load}>Try again</button></> : <Skeleton label="Loading your reservation" variant="form" count={4} />}</div>
   if (reservation === null) return <div className="res-card"><div className="empty-state"><p>We could not find this reservation.</p><button className="btn" type="button" onClick={onReset}>Start over</button></div></div>
 
-  const info = STATUS[reservation.status] || { label: reservation.status, text: '' }
+  const text = STATUS_TEXT[reservation.status] || ''
   const showCode = reservation.status === 'approved' || reservation.status === 'arrived'
-  const canCancel = reservation.status === 'pending' || reservation.status === 'approved'
+  const canCancel = isOpenReservation(reservation.status)
   return (
     <div className="res-card">
       <div className="res-head">
         <strong>Your reservation</strong>
-        <StatusChip status={reservation.status}>{info.label}</StatusChip>
+        <StatusChip status={reservation.status}>{RESERVATION_LABEL[reservation.status]}</StatusChip>
       </div>
       <div className={`res-code ticket ${showCode ? 'confirmed' : 'waiting'}`}>
         <small>Reservation ID</small>
@@ -319,8 +344,9 @@ function StatusCard({ code, last4, onReset }) {
         <div><dt>Date</dt><dd>{fmtDate(reservation.reservation_date)}</dd></div>
         <div><dt>Time</dt><dd>{fmtTime(reservation.reservation_time)}</dd></div>
       </dl>
-      {info.text && <p className="hint">{info.text}</p>}
-      {reservation.status === 'declined' && reservation.decline_reason && <p className="decline-reason"><strong>Message from the restaurant:</strong> {reservation.decline_reason}</p>}
+      {text && <p className="hint">{text}</p>}
+      {reservation.decline_reason && <p className="decline-reason"><strong>Message from the restaurant:</strong> {reservation.decline_reason}</p>}
+      {reservation.status === 'cancelled_by_staff' && <ContactLine lead="Questions?" />}
       {error && <p className="error" role="alert">{error}</p>}
       {canCancel ? (
         <button className="btn secondary full" type="button" disabled={busy} onClick={cancel}>{busy ? 'Cancelling…' : 'Cancel reservation'}</button>
@@ -330,6 +356,7 @@ function StatusCard({ code, last4, onReset }) {
 }
 
 export default function Reserve() {
+  const { hash } = useLocation()
   const [saved, setSaved] = useState(readStored)
   // The form and the ticket swap places with a short cross-fade.
   function show(next) { store(next); showTransition(() => setSaved(next)) }
@@ -339,7 +366,7 @@ export default function Reserve() {
       <header className="topbar"><span className="brand">Samgyup Chada</span></header>
       {/* The form sits on a paper sheet. The ticket does not: it sits straight on the red. */}
       <main className={`content ${saved ? 'content-bare' : ''}`.trim()}>
-        {saved ? <><h1 className="sr-only">Reservation status</h1><StatusCard code={saved.code} last4={saved.last4} onReset={() => show(null)} /></> : <><ReservationForm onCreated={show} /><LookupForm onFound={show} /></>}
+        {saved ? <><h1 className="sr-only">Reservation status</h1><StatusCard code={saved.code} last4={saved.last4} onReset={() => show(null)} /></> : <><ReservationForm onCreated={show} /><LookupForm onFound={show} focusOnOpen={hash === '#lookup'} /></>}
       </main>
     </div>
   )

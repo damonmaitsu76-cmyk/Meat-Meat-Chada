@@ -1,20 +1,6 @@
 import { useId, useRef, useState } from 'react'
+import { STATUS_LABEL, STATUS_TONE } from '../lib/vocab.js'
 import { useReportLive } from './liveStatus.js'
-
-const STATUS = {
-  sent: ['neutral', 'New'],
-  accepted: ['neutral', 'Accepted'],
-  ready: ['ink', 'Ready'],
-  served: ['ok', 'Served'],
-  pending: ['warn', 'Pending'],
-  approved: ['neutral', 'Approved'],
-  arrived: ['ok', 'Arrived'],
-  declined: ['muted', 'Declined'],
-  cancelled: ['muted', 'Cancelled'],
-  auto_cancelled: ['muted', 'Released'],
-  reserved: ['warn', 'Reserved'],
-  dining: ['ink', 'Dining'],
-}
 
 export function Button({ variant = 'primary', size, className = '', ...props }) {
   const classes = ['btn', variant === 'primary' ? '' : variant, size === 'small' ? 'small' : '', className]
@@ -45,8 +31,10 @@ export function Field({ label, hint, error, id, className = '', children, ...pro
   )
 }
 
+// The words and tone come from src/lib/vocab.js, so a status reads the same on every screen.
 export function StatusChip({ status, children, className = '' }) {
-  const [tone, label] = STATUS[status] || ['muted', status || 'Unknown']
+  const tone = STATUS_TONE[status] || 'muted'
+  const label = STATUS_LABEL[status] || status || 'Unknown'
   return <span className={`status-chip ${tone} ${className}`.trim()}>{children || label}</span>
 }
 
@@ -343,3 +331,52 @@ export function LiveIndicator({ live }) {
   )
 }
 
+
+// Grey outlines in the shape of what is loading, shown instead of "Loading…" text. They do not
+// shimmer (nothing loops); they fade in after a moment, so a fast load never flashes them.
+// Screen readers hear the label.
+const SKELETON_COUNT = { rows: 6, cards: 3, tiles: 8, figures: 3, form: 3, times: 12, page: 4, square: 1 }
+
+function skeletonShapes(variant, count) {
+  const list = Array.from({ length: count }, (_, index) => index)
+  switch (variant) {
+    case 'cards':
+      return list.map((index) => (
+        <div className="sk-card" key={index}>
+          <span className="sk-bone sk-title" />
+          <span className="sk-bone sk-line" />
+          <span className="sk-bone sk-line sk-short" />
+          <span className="sk-bone sk-button" />
+        </div>
+      ))
+    case 'tiles':
+      return list.map((index) => <div className="sk-tile" key={index}><span className="sk-bone sk-number" /></div>)
+    case 'figures':
+      return list.map((index) => <div className="sk-figure" key={index}><span className="sk-bone sk-number" /><span className="sk-bone sk-line sk-short" /></div>)
+    case 'form':
+      return list.map((index) => <div className="sk-field" key={index}><span className="sk-bone sk-label" /><span className="sk-bone sk-input" /></div>)
+    case 'times':
+      return list.map((index) => <span className="sk-bone sk-time" key={index} />)
+    case 'square':
+      return <span className="sk-bone sk-square" />
+    case 'page':
+      return (
+        <>
+          <span className="sk-bone sk-masthead" />
+          <span className="sk-bone sk-title" />
+          {list.map((index) => <div className="sk-row" key={index}><span className="sk-bone sk-line" /><span className="sk-bone sk-chip" /></div>)}
+        </>
+      )
+    default:
+      return list.map((index) => <div className="sk-row" key={index}><span className="sk-bone sk-line" /><span className="sk-bone sk-chip" /></div>)
+  }
+}
+
+export function Skeleton({ label, variant = 'rows', count, className = '' }) {
+  return (
+    <div className={`skeleton skeleton-${variant} ${className}`.trim()} role="status" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <div className="skeleton-shapes" aria-hidden="true">{skeletonShapes(variant, count ?? SKELETON_COUNT[variant] ?? 3)}</div>
+    </div>
+  )
+}

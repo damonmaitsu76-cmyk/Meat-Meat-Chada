@@ -147,16 +147,32 @@
 .reserve h1 { font-size: 2.6rem; line-height: 0.92; }
 .reserve h2 { font-size: 1.7rem; line-height: 1; }
 
-/* Dates and times. Tiles you tap: paper with a hairline outline, charcoal when chosen. A time that
-   is full stays on the board, dashed and struck through. */
-.day, .slot { border: 1px solid var(--control); border-radius: var(--r-ctrl); background: var(--card); color: var(--text); font-weight: 600; }
-.day.selected, .slot.selected { border-color: var(--charcoal); background: var(--charcoal); color: var(--white); }
-.day-name, .day-month { color: var(--text-2); font-weight: 500; }
-.day.selected .day-name, .day.selected .day-month { color: var(--neutral-line); }
-.day-number { font-family: var(--font-ticket); font-weight: 800; font-stretch: 75%; letter-spacing: -0.015em; }
+/* Dates: a strip of ticket stubs on charcoal, divided by dashed perforations. The chosen day is a paper
+   stub that sits in the strip, like the active tab on the menu. "Pick a later date" is a dashed bar, the
+   same dashed outline as an open table: quiet until a date is chosen, then the outline turns solid and it says the date.
+   Times: tiles you tap, paper with a hairline outline, charcoal when chosen. A time that is full stays
+   on the board, dashed and struck through. */
+.week-days { border-radius: var(--r-card); background: var(--charcoal); }
+.week-day { border: 0; border-radius: var(--r-ctrl); background: transparent; color: var(--white); font-weight: 600; }
+.week-name, .week-month { color: var(--neutral-line); font-weight: 500; }
+.week-number { font-family: var(--font-ticket); font-weight: 800; font-stretch: 75%; letter-spacing: -0.015em; }
+.week-day + .week-day::before { content: ''; position: absolute; top: var(--s2); bottom: var(--s2); left: -1px; border-left: 2px dashed var(--control); }
+.week-day.selected { background: var(--bg); color: var(--text); }
+.week-day.selected .week-name, .week-day.selected .week-month { color: var(--text-2); }
+.week-day.selected::before, .week-day.selected + .week-day::before { border-left-color: transparent; }
+.week-day:focus-visible { outline: 3px solid var(--white); outline-offset: -3px; }
+.week-day.selected:focus-visible { outline-color: var(--charcoal); }
+.week-later { border: 2px dashed var(--control); border-radius: var(--r-ctrl); background: transparent; color: var(--text); font-weight: 600; }
+.week-later.selected { border-style: solid; border-color: var(--charcoal); background: var(--card); }
+.week-later-action { color: var(--text-2); font-size: var(--fs-sm); font-weight: 500; }
+.slot { border: 1px solid var(--control); border-radius: var(--r-ctrl); background: var(--card); color: var(--text); font-weight: 600; }
+.slot.selected { border-color: var(--charcoal); background: var(--charcoal); color: var(--white); }
 .slot { font-size: var(--fs-row); letter-spacing: 0.02em; }
 .slot:disabled { border: 1px dashed var(--line); background: transparent; color: var(--text-3); text-decoration: line-through; cursor: not-allowed; }
-@media (hover: hover) { .day:not(.selected):hover, .slot:not(:disabled):not(.selected):hover { border-color: var(--charcoal); } }
+@media (hover: hover) {
+  .slot:not(:disabled):not(.selected):hover, .week-later:not(.selected):hover { border-color: var(--charcoal); }
+  .week-day:not(.selected):hover { background: var(--ink-line); }
+}
 .guests .stepper-value { min-width: 2ch; font-family: var(--font-ticket); font-size: 2rem; font-weight: 800; font-stretch: 75%; line-height: 1; }
 
 /* The slip: a dashed box, like the reservation ID on the ticket. */

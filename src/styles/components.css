@@ -64,11 +64,11 @@ a.btn { text-decoration: none; }
   line-height: 1.2;
   white-space: nowrap;
 }
-.status-chip.neutral, .tag.sent, .tag.approved { color: var(--neutral-text); background: var(--neutral-soft); }
-.status-chip.ink, .tag.ready { color: var(--white); background: var(--charcoal); }
-.status-chip.ok, .tag.served, .tag.arrived { color: var(--ok); background: var(--ok-soft); }
-.status-chip.warn, .tag.pending { color: var(--warn); background: var(--warn-soft); }
-.status-chip.muted, .tag.cancelled, .tag.declined, .tag.auto_cancelled { color: var(--text-2); background: var(--ink-soft); }
+.status-chip.neutral { color: var(--neutral-text); background: var(--neutral-soft); }
+.status-chip.ink { color: var(--white); background: var(--charcoal); }
+.status-chip.ok { color: var(--ok); background: var(--ok-soft); }
+.status-chip.warn { color: var(--warn); background: var(--warn-soft); }
+.status-chip.muted { color: var(--text-2); background: var(--ink-soft); }
 
 .notice { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-card); }
 .notice-info { background: var(--ink-soft); color: var(--text); }
@@ -143,3 +143,55 @@ a.btn { text-decoration: none; }
   .record-cards { display: grid; gap: var(--s3); }
   .records-table-wrap { display: none; }
 }
+
+/* ---------- skeletons: grey outlines of what is loading ---------- */
+.skeleton { margin: var(--s2) 0 var(--s4); }
+.skeleton-shapes { display: grid; gap: var(--s3); }
+.sk-bone { display: block; height: var(--s3); border-radius: var(--r-chip); background: var(--ink-soft); }
+.sk-line { width: 72%; }
+.sk-short { width: 44%; }
+.sk-title { width: 38%; height: var(--s5); }
+.sk-chip { width: 64px; height: var(--s6); flex: 0 0 auto; }
+.sk-button { width: 100%; height: 44px; border-radius: var(--r-ctrl); margin-top: var(--s2); }
+.sk-label { width: 32%; height: var(--s3); }
+.sk-input { width: 100%; height: 44px; border-radius: var(--r-ctrl); }
+.sk-number { width: 56px; height: var(--s8); }
+.sk-masthead { width: 100%; height: var(--s12); border-radius: var(--r-card); background: var(--charcoal); }
+.sk-square { width: min(280px, 100%); aspect-ratio: 1; height: auto; margin: 0 auto; border-radius: var(--r-card); }
+.sk-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 44px; padding-bottom: var(--s3); border-bottom: 1px dashed var(--line); }
+.sk-row:nth-child(3n + 1) .sk-line { width: 58%; }
+.sk-row:nth-child(3n + 2) .sk-line { width: 81%; }
+.sk-card, .sk-figure { display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
+.sk-field { display: grid; gap: var(--s2); }
+.skeleton-cards .skeleton-shapes { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.skeleton-figures .skeleton-shapes { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.skeleton-tiles .skeleton-shapes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 560px) { .skeleton-tiles .skeleton-shapes { grid-template-columns: repeat(auto-fill, minmax(var(--size-tile-min), 1fr)); } }
+/* An empty table on the floor is a dashed outline; a loading floor is a room of them. */
+.sk-tile { display: flex; align-items: flex-start; height: var(--size-tile-height); padding: var(--s3); border: 2px dashed var(--line); border-radius: var(--r-tile); }
+.skeleton-times .skeleton-shapes { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--s2); }
+.sk-time { height: 44px; border-radius: var(--r-ctrl); }
+.skeleton-page { max-width: var(--width-app); margin: var(--s4) auto; padding: 0 var(--s4); }
+.skeleton-square { margin: var(--s4) 0; }
+.content-ground .sk-card, .content-ground .sk-row { background: var(--bg); }
+.content-ground .sk-row { padding: var(--s3) var(--s4); border: 0; border-radius: var(--r-card); }
+
+/* ---------- toasts: short messages that leave on their own ---------- */
+.toaster { position: fixed; z-index: 60; inset: calc(var(--s3) + env(safe-area-inset-top, 0px)) var(--s3) auto; display: flex; justify-content: center; pointer-events: none; }
+.toast-list { display: grid; gap: var(--s2); width: min(440px, 100%); margin: 0; padding: 0; list-style: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: var(--r-card); background: var(--charcoal); color: var(--white); box-shadow: var(--shadow-float); }
+/* No colour code: a warning toast says in words what went wrong (and screen readers hear it at once). */
+.toast-text { flex: 1 1 auto; margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.toast-action { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s3); border: 1px solid var(--neutral-line); border-radius: var(--r-ctrl); background: transparent; color: var(--white); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
+.toast-close { flex: 0 0 auto; width: 44px; min-height: 44px; border: 0; border-radius: var(--r-ctrl); background: transparent; color: var(--white); font-size: var(--fs-close); line-height: 1; }
+.toast :focus-visible { outline-color: var(--white); }
+@media print { .toaster { display: none; } }
+
+/* ---------- error screen ---------- */
+.crash-detail { margin: var(--s4) 0 0; padding: var(--s3); border-radius: var(--r-ctrl); background: var(--ink-soft); color: var(--text); font-size: var(--fs-meta); text-align: left; white-space: pre-wrap; }
+
+/* ---------- the restaurant's phone and Facebook (Settings > Contact) ---------- */
+.contact-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); margin: 0 0 var(--s4); color: var(--text-2); font-size: var(--fs-sm); }
+.contact-line a { display: inline-flex; align-items: center; min-height: 44px; color: var(--brand-dark); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.big-group { margin-top: var(--s2); }
+.big-group .hint { margin-bottom: var(--s1); }

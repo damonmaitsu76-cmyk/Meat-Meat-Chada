@@ -1,6 +1,6 @@
 // Philippine mobile numbers only: 09XX XXX XXXX, +63 9XX XXX XXXX or 63 9XX XXX XXXX.
 // Guests may type spaces, dashes, dots or brackets between digits; anything else is rejected.
-// supabase/sql/11_phone_validation.sql applies the same rule, so change both together.
+// submit_reservation in supabase/sql/schema.sql applies the same rule, so change both together.
 const SEPARATORS = /[\s().-]/g
 const PH_MOBILE = /^(?:\+63|63|0)(9\d{9})$/
 

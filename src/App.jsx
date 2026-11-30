@@ -1,24 +1,29 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import RequireAuth from './auth/RequireAuth.jsx'
 import { ADMIN_ROLES, STAFF_ROLES } from './auth/roles.js'
+import { Skeleton } from './components/ui.jsx'
 import { currentSide, siteUrl } from './lib/hosts.js'
-import Login from './pages/staff/Login.jsx'
 import QRMenu from './pages/customer/QRMenu.jsx'
 import Reserve from './pages/customer/Reserve.jsx'
-import Dashboard from './pages/staff/Dashboard.jsx'
-import ImportData from './pages/staff/ImportData.jsx'
-import MenuManagement from './pages/staff/MenuManagement.jsx'
-import Reports from './pages/staff/Reports.jsx'
-import RequestQueue from './pages/staff/RequestQueue.jsx'
-import Reservations from './pages/staff/Reservations.jsx'
-import Settings from './pages/staff/Settings.jsx'
-import StaffAccounts from './pages/staff/StaffAccounts.jsx'
-import StaffLayout from './pages/staff/StaffLayout.jsx'
-import TableManagement from './pages/staff/TableManagement.jsx'
-import DesignFixture from './pages/DesignFixture.jsx'
 import Forbidden from './pages/Forbidden.jsx'
 import Landing from './pages/Landing.jsx'
+
+// Guests load only the guest pages. Every staff page (and the chart library behind Reports, the
+// QR code and CSV libraries behind Tables and Import) is fetched the first time it is opened.
+const Login = lazy(() => import('./pages/staff/Login.jsx'))
+const StaffLayout = lazy(() => import('./pages/staff/StaffLayout.jsx'))
+const Dashboard = lazy(() => import('./pages/staff/Dashboard.jsx'))
+const RequestQueue = lazy(() => import('./pages/staff/RequestQueue.jsx'))
+const Reservations = lazy(() => import('./pages/staff/Reservations.jsx'))
+const MenuManagement = lazy(() => import('./pages/staff/MenuManagement.jsx'))
+const TableManagement = lazy(() => import('./pages/staff/TableManagement.jsx'))
+const ImportData = lazy(() => import('./pages/staff/ImportData.jsx'))
+const Reports = lazy(() => import('./pages/staff/Reports.jsx'))
+const StaffAccounts = lazy(() => import('./pages/staff/StaffAccounts.jsx'))
+const Settings = lazy(() => import('./pages/staff/Settings.jsx'))
+// The design fixture exists in development only; a production build leaves it out entirely.
+const DesignFixture = import.meta.env.DEV ? lazy(() => import('./pages/DesignFixture.jsx')) : null
 
 function Message({ title, text }) {
   return (
@@ -50,8 +55,9 @@ export default function App() {
   const showStaff = side !== 'guest'
 
   return (
+    <Suspense fallback={<Skeleton label="Loading the page" variant="page" />}>
     <Routes>
-      {import.meta.env.DEV && <Route path="/__design" element={<DesignFixture />} />}
+      {DesignFixture && <Route path="/__design" element={<DesignFixture />} />}
 
       {/* customers (no login) */}
       {showGuest ? (
@@ -104,5 +110,6 @@ export default function App() {
         element={<Message title="Page not found" text="Please scan the QR code on your table." />}
       />
     </Routes>
+    </Suspense>
   )
 }

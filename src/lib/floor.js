@@ -1,7 +1,7 @@
 // Pure helpers for the staff floor view: what each table says, how its chairs fill,
 // and the plain-language lines in the Needs attention list.
 import { dayLabel, fmtTime, startMs } from './dates.js'
-import { displayName, formatDuration } from './format.js'
+import { displayName, formatDuration, guestName } from './format.js'
 
 export const MAX_SEATS_SHOWN = 12
 export const DEFAULT_SLOT_MINUTES = 90 // same default as the slot_length_minutes setting
@@ -43,7 +43,7 @@ export function tileDetails(table, session, booking) {
   const tone = tileTone(table, session)
   const none = { tone, state: '', name: '', party: 0, time: '' }
   if (session) {
-    return { ...none, state: 'Dining', name: displayName(session.guest_name), party: session.party_size }
+    return { ...none, state: 'Dining', name: guestName(session.guest_name), party: session.party_size }
   }
   if (tone === 'dining') return { ...none, state: 'Dining' }
   if (booking) {

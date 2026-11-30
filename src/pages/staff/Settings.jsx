@@ -1,23 +1,34 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../supabaseClient.js'
-import { Notice, PageToolbar } from '../../components/ui.jsx'
+import { toast } from '../../components/toast.js'
+import { Notice, PageToolbar, Skeleton, Switch } from '../../components/ui.jsx'
+import { facebookHref } from '../../lib/publicInfo.js'
 import './Settings.css'
 
-const KEYS = ['arrival_grace_minutes', 'slot_length_minutes', 'auto_release_minutes', 'opening_time', 'closing_time']
-// Used only if a setting row is missing from the database (the same values as supabase/sql/08_seed.sql and 13).
+const KEYS = [
+  'arrival_grace_minutes', 'slot_length_minutes', 'auto_release_minutes', 'orders_need_seated_table',
+  'opening_time', 'closing_time', 'contact_phone', 'contact_facebook',
+]
+// Used only if a setting row is missing from the database (the same values as supabase/sql/schema.sql, section 15).
 const DEFAULTS = {
   arrival_grace_minutes: '15',
   slot_length_minutes: '90',
   auto_release_minutes: '20',
+  orders_need_seated_table: 'off',
   opening_time: '11:00',
   closing_time: '23:00',
+  contact_phone: '',
+  contact_facebook: '',
 }
 const SETTING_LABELS = {
   arrival_grace_minutes: 'arrival grace period',
   slot_length_minutes: 'time slot length',
   auto_release_minutes: 'automatic table release',
+  orders_need_seated_table: 'orders from seated tables only',
   opening_time: 'opening time',
   closing_time: 'closing time',
+  contact_phone: 'phone number',
+  contact_facebook: 'Facebook page',
 }
 
 function toMinutes(hhmm) {
@@ -31,8 +42,11 @@ function clean(d) {
     arrival_grace_minutes: String(Number(d.arrival_grace_minutes)),
     slot_length_minutes: String(Number(d.slot_length_minutes)),
     auto_release_minutes: String(Number(d.auto_release_minutes)),
+    orders_need_seated_table: d.orders_need_seated_table === 'on' ? 'on' : 'off',
     opening_time: d.opening_time,
     closing_time: d.closing_time,
+    contact_phone: String(d.contact_phone || '').trim().replace(/\s+/g, ' '),
+    contact_facebook: String(d.contact_facebook || '').trim(),
   }
 }
 
@@ -56,6 +70,15 @@ function validate(d) {
   const span = toMinutes(d.closing_time) - toMinutes(d.opening_time)
   if (span <= 0) return 'The closing time must be later than the opening time on the same day.'
   if (span < slot) return 'The time slot is longer than the opening hours, so nothing could be booked.'
+  const phone = String(d.contact_phone || '').trim()
+  const digits = phone.replace(/\D/g, '')
+  if (phone && (!/^[\d\s()+.-]+$/.test(phone) || digits.length < 7 || digits.length > 15)) {
+    return 'Enter the phone number with digits only (spaces and dashes are fine), like 0917 123 4567.'
+  }
+  const facebook = String(d.contact_facebook || '').trim()
+  if (facebook && !facebookHref(facebook)) {
+    return 'Paste the full Facebook page or Messenger link, starting with https://facebook.com/ or https://m.me/.'
+  }
   return ''
 }
 
@@ -64,7 +87,6 @@ export default function Settings() {
   const [draft, setDraft] = useState(null) // what the form shows
   const [error, setError] = useState('') // problems loading
   const [actionError, setActionError] = useState('') // problems saving
-  const [info, setInfo] = useState('')
   const [saving, setSaving] = useState(false)
 
   // keepDraft = true after a failed save, so what the manager typed is not thrown away
@@ -98,7 +120,6 @@ export default function Settings() {
   const dirty = saved && draft && JSON.stringify(clean(draft)) !== JSON.stringify(saved)
 
   function change(key, value) {
-    setInfo('')
     setDraft((d) => ({ ...d, [key]: value }))
   }
 
@@ -106,7 +127,6 @@ export default function Settings() {
     e.preventDefault()
     const problem = validate(draft)
     if (problem) {
-      setInfo('')
       setActionError(problem)
       return
     }
@@ -129,17 +149,16 @@ export default function Settings() {
     const failedIndex = results.findIndex((r) => r.error || r.data.length === 0)
     if (failedIndex !== -1) {
       const r = results[failedIndex]
-      setInfo('')
       setActionError(
         r.error
           ? r.error.message
-          : `The setting "${changed[failedIndex]}" was not saved. Check your account role, and that supabase/sql/08_seed.sql and 13_bulk_orders_and_auto_release.sql were run.`
+          : `The setting "${changed[failedIndex]}" was not saved. Check your account role, and that supabase/sql/schema.sql was run.`
       )
       load(true)
       return
     }
     setActionError('')
-    setInfo(`Saved ${changed.map((key) => SETTING_LABELS[key]).join(', ')}. The new values apply right away.`)
+    toast(`Saved ${changed.map((key) => SETTING_LABELS[key]).join(', ')}. The new values apply right away.`)
     setDraft(next)
     setSaved(next)
   }
@@ -148,9 +167,8 @@ export default function Settings() {
     <>
       <PageToolbar title="Settings" />
 
-      {info && <div className="success">{info}</div>}
       {(actionError || error) && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={() => load()}>Try again</button>}>{actionError || error}</Notice>}
-      {draft === null && !error && <p className="hint">Loading settings…</p>}
+      {draft === null && !error && <Skeleton label="Loading settings" variant="form" count={5} />}
 
       {draft && (
         <form className="set-form" onSubmit={save}>
@@ -195,6 +213,17 @@ export default function Settings() {
               />
               <small className="field-hint">Only after the time slot has passed and everything the party ordered is served. Enter 0 to free tables by hand only.</small>
             </label>
+            <div className="set-switch">
+              <span className="set-switch-text">
+                <strong>Only seated tables can order</strong>
+                <small className="field-hint">A photo of a table's QR code then cannot send requests from outside. Seat walk-ins on the dashboard before they order.</small>
+              </span>
+              <Switch
+                checked={draft.orders_need_seated_table === 'on'}
+                label="Only seated tables can order"
+                onChange={() => change('orders_need_seated_table', draft.orders_need_seated_table === 'on' ? 'off' : 'on')}
+              />
+            </div>
           </section>
 
           <section className="set-card set-hours">
@@ -219,6 +248,19 @@ export default function Settings() {
             </div>
           </section>
 
+          <section className="set-card">
+            <h2>Contact</h2>
+            <label className="field">
+              <span>Phone number</span>
+              <input type="tel" inputMode="tel" autoComplete="off" maxLength={30} placeholder="0917 123 4567" value={draft.contact_phone} onChange={(e) => change('contact_phone', e.target.value)} />
+            </label>
+            <label className="field">
+              <span>Facebook page or Messenger link</span>
+              <input type="url" inputMode="url" autoComplete="off" maxLength={200} placeholder="https://facebook.com/…" value={draft.contact_facebook} onChange={(e) => change('contact_facebook', e.target.value)} />
+              <small className="field-hint">Guests see these on the home page, on the reservation page and when online booking cannot take them. Leave both empty to hide them.</small>
+            </label>
+          </section>
+
           <div className="set-actions">
             <button className="btn" type="submit" disabled={saving || !dirty}>
               {saving ? 'Saving…' : 'Save changes'}
@@ -230,7 +272,6 @@ export default function Settings() {
               onClick={() => {
                 setDraft(saved)
                 setActionError('')
-                setInfo('')
               }}
             >
               Undo changes

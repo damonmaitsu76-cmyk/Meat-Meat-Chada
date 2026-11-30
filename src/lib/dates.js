@@ -58,3 +58,11 @@ export function dayLabel(ymd, today) {
 export function startMs(date, time) {
   return new Date(`${date}T${time}+08:00`).getTime()
 }
+
+// '2026-12-05', '19:00:00' -> 'Sat Dec 5, 7:00 PM' (for text messages, where 'Today' would go stale).
+export function shortWhen(ymd, time) {
+  const [weekday, month, day] = ['weekday', 'month', 'day'].map((part) =>
+    new Date(`${ymd}T00:00:00`).toLocaleDateString('en-PH', { [part]: part === 'day' ? 'numeric' : 'short' })
+  )
+  return `${weekday} ${month} ${day}, ${fmtTime(time)}`
+}

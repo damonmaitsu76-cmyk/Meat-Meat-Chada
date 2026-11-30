@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Skeleton } from '../components/ui.jsx'
 import { useAuth } from './AuthContext.js'
 
 // Route guard: wrap routes in <Route element={<RequireAuth roles={[...]} />}>.
@@ -7,11 +8,7 @@ export default function RequireAuth({ roles }) {
   const location = useLocation()
 
   if (loading) {
-    return (
-      <div className="center-screen">
-        <p>Loading…</p>
-      </div>
-    )
+    return <Skeleton label="Checking your account" variant="page" />
   }
   if (!profile) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />

@@ -3,9 +3,12 @@
 // menu_items.csv         columns: item_name, category, is_available (yes/no, optional)
 // restaurant_tables.csv  columns: table_number, capacity, is_active (yes/no, optional)
 
-export const CATEGORIES = ['meats', 'sides', 'drinks', 'add-on']
+import { DISH_NAME_MAX, MAX_TABLE_SEATS, MENU_CATEGORIES } from './rules.js'
+
+// The shared rules (the database checks the same ones). Re-exported for older imports.
+export const CATEGORIES = MENU_CATEGORIES
+export { MAX_TABLE_SEATS }
 export const MAX_ROWS = 500
-export const MAX_TABLE_SEATS = 10 // the most guests one table seats
 
 export const IMPORT_TYPES = {
   menu: {
@@ -41,7 +44,7 @@ function checkMenuRow(row) {
   const name = text(row.item_name).replace(/\s+/g, ' ')
   const category = text(row.category).toLowerCase()
   if (!name) return { reason: 'The dish name is blank.' }
-  if (name.length > 80) return { reason: 'The dish name is longer than 80 characters.' }
+  if (name.length > DISH_NAME_MAX) return { reason: `The dish name is longer than ${DISH_NAME_MAX} characters.` }
   if (!CATEGORIES.includes(category)) return { reason: 'The category must be meats, sides, drinks, or add-on.' }
   const available = readYesNo(row.is_available, true)
   if (available.error) return { reason: 'Availability must be yes or no.' }

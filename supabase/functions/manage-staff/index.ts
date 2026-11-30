@@ -9,9 +9,8 @@
 // Rule:  only an active administrator may call it, and may manage every account.
 // @ts-nocheck
 import { createClient } from 'npm:@supabase/supabase-js@2'
-
-const ROLES = ['staff', 'admin']
-const EMAIL_DOMAIN = 'chada.app' // same as src/auth/AuthProvider.jsx
+// The same file the app uses (src/lib/rules.js), so the rules cannot drift apart.
+import { ROLES, loginEmail, passwordProblem, usernameProblem } from '../_shared/rules.js'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -59,25 +58,23 @@ Deno.serve(async (req) => {
   }
 
   const password = String(body.password ?? '')
-  if (password.length < 8 || password.length > 72) {
-    return json({ error: 'The password must be 8 to 72 characters long.' }, 400)
-  }
+  const badPassword = passwordProblem(password)
+  if (badPassword) return json({ error: badPassword }, 400)
 
   // 2) Create a login
   if (body.action === 'create') {
     const username = String(body.username ?? '').trim().toLowerCase()
     const role = String(body.role ?? 'staff')
 
-    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
-      return json({ error: 'The username must be 3 to 30 letters, numbers, dots, dashes, or underscores.' }, 400)
-    }
+    const badUsername = usernameProblem(username)
+    if (badUsername) return json({ error: badUsername }, 400)
     if (!ROLES.includes(role)) return json({ error: 'Unknown role.' }, 400)
 
     const { data: taken } = await admin.from('users').select('user_id').eq('username', username).maybeSingle()
     if (taken) return json({ error: 'That username is already taken.' }, 409)
 
     const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email: `${username}@${EMAIL_DOMAIN}`,
+      email: loginEmail(username),
       password,
       email_confirm: true, // no confirmation email: these are not real mailboxes
     })
@@ -98,6 +95,7 @@ Deno.serve(async (req) => {
     }
 
     await admin.from('activity_logs').insert({
+      actor: 'staff',
       user_id: callerId,
       action: 'create_account',
       record_type: 'users',
@@ -120,6 +118,7 @@ Deno.serve(async (req) => {
     if (error) return json({ error: error.message }, 400)
 
     await admin.from('activity_logs').insert({
+      actor: 'staff',
       user_id: callerId,
       action: 'reset_password',
       record_type: 'users',

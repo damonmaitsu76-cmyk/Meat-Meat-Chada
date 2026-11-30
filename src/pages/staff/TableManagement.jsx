@@ -3,8 +3,9 @@ import QRCode from 'qrcode'
 import { supabase } from '../../supabaseClient.js'
 import Modal from '../../components/Modal.jsx'
 import { confirmDialog } from '../../components/dialogs.js'
-import { Field, Notice, PageToolbar, StatusChip } from '../../components/ui.jsx'
-import { MAX_TABLE_SEATS } from '../../lib/importRules.js'
+import { toast } from '../../components/toast.js'
+import { Field, Notice, PageToolbar, Skeleton, StatusChip } from '../../components/ui.jsx'
+import { MAX_TABLE_SEATS } from '../../lib/rules.js'
 import { getSiteBaseUrl, isLocalAddress } from '../../lib/siteUrl.js'
 import { newToken } from '../../lib/token.js'
 import './TableManagement.css'
@@ -102,7 +103,7 @@ function QrModal({ table, baseUrl, localHostname, onClose, onPrint, onReset }) {
     <Modal title={`Table ${table.table_number}`} onClose={onClose}>
       <LocalQrNotice hostname={localHostname} />
       <div className="tm-qr">
-        {img === null && <p className="hint">Drawing the QR code…</p>}
+        {img === null && <Skeleton label="Drawing the QR code" variant="square" />}
         {img === '' && <p className="error">Could not draw the QR code.</p>}
         {img && <img src={img} alt={`QR code for Table ${table.table_number}`} />}
         {img && (
@@ -130,7 +131,6 @@ export default function TableManagement() {
   const [tables, setTables] = useState(null)
   const [error, setError] = useState('') // problems loading the list
   const [actionError, setActionError] = useState('') // problems with a button press; a reload must not clear it
-  const [info, setInfo] = useState('')
   const [showRemoved, setShowRemoved] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -141,8 +141,9 @@ export default function TableManagement() {
 
   const load = useCallback(
     () =>
+      // tables_now adds each table's status (worked out from seated parties, bookings and holds)
       supabase
-        .from('restaurant_tables')
+        .from('tables_now')
         .select('table_id, table_number, capacity, qr_token, status, is_active')
         .order('table_number')
         .then(({ data, error }) => {
@@ -184,21 +185,15 @@ export default function TableManagement() {
     const number = Number(newNumber || suggested)
     const seats = Number(newSeats)
     const problem = tableProblem(number, seats)
-    if (problem) {
-      setInfo('')
-      return problem
-    }
+    if (problem) return problem
     setAdding(true)
     const { error } = await supabase
       .from('restaurant_tables')
       .insert({ table_number: number, capacity: seats })
     setAdding(false)
-    if (error) {
-      setInfo('')
-      return friendly(error)
-    }
+    if (error) return friendly(error)
     setActionError('')
-    setInfo(`Table ${number} added.`)
+    toast(`Table ${number} added.`)
     load()
     return ''
   }
@@ -208,7 +203,6 @@ export default function TableManagement() {
     const seats = Number(edit.seats)
     const problem = tableProblem(number, seats)
     if (problem) {
-      setInfo('')
       setActionError(problem)
       return
     }
@@ -220,12 +214,11 @@ export default function TableManagement() {
       .select('table_id')
     setBusyId(null)
     if (error || data.length === 0) {
-      setInfo('')
       setActionError(error ? friendly(error) : 'The change was not saved. Check your account role.')
       return
     }
     setActionError('')
-    setInfo(`Table ${number} saved.`)
+    toast(`Table ${number} saved.`)
     setEdit(null)
     load()
   }
@@ -242,7 +235,6 @@ export default function TableManagement() {
       return
     }
     setBusyId(t.table_id)
-    setInfo('')
     setActionError('')
     if (!active) {
       const blocker = await removalBlocker(t)
@@ -262,7 +254,7 @@ export default function TableManagement() {
       setActionError(error ? friendly(error) : 'The change was not saved. Check your account role.')
       return
     }
-    setInfo(`Table ${t.table_number} ${active ? 'restored' : 'removed'}.`)
+    toast(`Table ${t.table_number} ${active ? 'restored' : 'removed'}.`)
     if (!active) setEdit(null)
     load()
   }
@@ -277,7 +269,6 @@ export default function TableManagement() {
     })
     if (!ok) return
     setBusyId(t.table_id)
-    setInfo('')
     setActionError('')
     const { data, error } = await supabase
       .from('restaurant_tables')
@@ -289,7 +280,7 @@ export default function TableManagement() {
       setActionError(error ? friendly(error) : 'The change was not saved. Check your account role.')
       return
     }
-    setInfo(`Table ${t.table_number} has a new QR code. Print it and replace the old sticker.`)
+    toast(`Table ${t.table_number} has a new QR code. Print it and replace the old sticker.`)
     setQrTable((current) => (current?.table_id === t.table_id ? { ...current, qr_token: data[0].qr_token } : current))
     load()
   }
@@ -322,15 +313,14 @@ export default function TableManagement() {
           action={(
             <div className="tm-toolbar">
               <button className="btn" type="button" disabled={activeTables.length === 0} onClick={() => printTables(activeTables)}>Print all QR codes</button>
-              <button className="btn secondary" type="button" onClick={() => { setInfo(''); setActionError(''); setAddOpen(true) }}>Add table</button>
+              <button className="btn secondary" type="button" onClick={() => { setActionError(''); setAddOpen(true) }}>Add table</button>
             </div>
           )}
         />
 
         {all.length > 0 && <LocalQrNotice hostname={localHostname} />}
-        {info && <div className="success">{info}</div>}
         {(actionError || error) && <Notice tone="warn" action={<button className="btn secondary small" type="button" onClick={load}>Try again</button>}>{actionError || error}</Notice>}
-        {tables === null && !error && <p className="hint">Loading tables…</p>}
+        {tables === null && !error && <Skeleton label="Loading tables" variant="cards" />}
 
         {tables && (
           <>

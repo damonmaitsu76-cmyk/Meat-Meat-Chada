@@ -1,5 +1,5 @@
-// The two roles. "admin" is the merged owner + manager role.
-export const ROLES = ['staff', 'admin']
+// The two roles ("admin" is the merged owner + manager role). The list itself is a shared rule.
+export { ROLES } from '../lib/rules.js'
 
 // Names shown on screen.
 export const ROLE_LABEL = { staff: 'Staff', admin: 'Manager' }

@@ -19,40 +19,45 @@ Other scripts: `npm run lint`, `npm run build`, `npm run preview`.
 
 ## Set up the database
 
-In the Supabase SQL Editor, run the files in `supabase/sql` in filename order, 01 to 13:
+`supabase/sql` holds three files. Run them in the Supabase SQL Editor (paste the whole file, Run):
 
-1. `01_schema.sql` – tables, security rules, and functions
-2. `02_cron.sql` – the every-minute task that releases late reservations (needs the `pg_cron` extension)
-3. `03_decline_reason.sql` – saves the reason staff give when they decline a reservation
-4. `04_reports.sql` – the totals behind the Reports screen
-5. `05_accounts.sql` – account safety rules and activity records
-6. `06_merge_roles.sql` – one `admin` role instead of manager and owner
-7. `07_staff_cancel_and_slot_fixes.sql` – staff cancellation and table availability fixes
-8. `08_seed.sql` – settings, sample tables and dishes, and the first login account (follow the steps inside the file; it needs the admin role from 06)
-9. `09_add_on_category.sql` – adds the `add-on` menu category (meats, sides, drinks, add-on)
-10. `10_samgyup_menu.sql` – a starter samgyupsal menu: more meats, sides, drinks, and add-ons (needs 09)
-11. `11_phone_validation.sql` – reservations only accept a Philippine mobile number (09XXXXXXXXX)
-12. `12_state_machine_fixes.sql` – unanswered reservation requests expire, guests can be seated at another table, safer table status changes, no duplicate requests when a tap is retried, and the last manager account cannot be removed
-13. `13_bulk_orders_and_auto_release.sql` – one table request can hold up to 100 different dishes (it was 30), and tables free themselves: once a party is past the time slot, everything it ordered is served, and nothing new was requested for 20 minutes (Settings, 0 turns it off)
+1. `reset.sql` – **only if the database already has the app's tables** (from the old files `01_schema.sql` … `14_hardening.sql`). It deletes every app table, function and scheduled job **and all their data**: reservations, requests, dishes, tables, settings, the activity log and staff profiles. Logins in Supabase Auth are kept. Export anything you need first (Reports > Export CSV). Printed QR codes stop working, because the tables get new codes.
+2. `schema.sql` – the complete schema: tables, rules, functions, security, realtime and the three scheduled jobs (needs the `pg_cron` extension; if its first line fails, enable pg_cron under Database > Extensions and run the file again). It also creates every setting row.
+3. `seed.sql` – sample tables and dishes, and links the first login to an admin profile (create `admin@chada.app` under Authentication > Users first; the steps are inside the file).
 
-Already running an older version? Run `12_state_machine_fixes.sql` and then `13_bulk_orders_and_auto_release.sql`, and run them **before** you deploy the new front end (the new QR menu sends an extra field that the old database function does not know). The rules behind them are written down in `docs/STATE_MACHINES.md`.
+`schema.sql` is not an upgrade script: on a database that already has the tables, run `reset.sql` first. Deploy the matching front end right after, because function names and status words changed (see below).
 
-If the QR menu says "Could not find the function public.submit_refill_request", the database is missing those files: run 12, then 13, in that order.
+What the schema guarantees:
+
+- **One transition table per status**, enforced by a trigger on the table, so nothing can skip a step, including direct edits: requests go sent → accepted → ready → served (or rejected); reservations go pending → approved / declined / expired / cancelled by guest, approved → arrived / no-show / cancelled by guest / cancelled by staff; dining sessions go seated → ended by staff / ended by system.
+- **Separate final states**, so Reports can tell them apart: `declined` (staff) vs `expired` (nobody answered), `cancelled_by_guest` vs `cancelled_by_staff`, `no_show`, a request's `rejected`, a session's `ended_by_system`.
+- **Table status is derived, never stored.** The view `tables_now` works it out from seated sessions (dining), approved bookings whose time has come or a hold by hand (reserved), and nothing else (available). Staff change the hold only through "Mark as reserved/available".
+- **No sentinel values.** A removed phone number is empty with `contact_removed_at`; the activity log says who acted in `actor` (`staff`, `guest`, `system`); a walk-in without a name is empty and shown as "Walk-in"; table and reservation links are tied to the status by CHECK constraints.
+- **Column privileges.** Admins edit only the columns the screens edit (table number, seats, active, QR code; dish fields; an account's role and status; setting values). Everything else goes through the functions.
+- **Shared rules.** Seats per table, usernames, roles, menu categories and name lengths live in `supabase/functions/_shared/rules.js` (used by the app and the Edge Function) and as CHECK constraints in `schema.sql`. `src/lib/rules.test.js` fails if the two disagree. The status words live in `src/lib/vocab.js` and are checked the same way.
+
+Changed names, for anything outside this repo: `cancel_refill_request` is now `reject_refill_request`; reservation statuses `cancelled` and `auto_cancelled` are now `cancelled_by_guest` / `cancelled_by_staff` and `no_show`; the request status `cancelled` is now `rejected`; `restaurant_tables.status` is gone (read `tables_now`).
+
+## Settings worth filling in
+
+- **Contact** (phone number, Facebook or Messenger link): shown on the home page, on the reservation page, to big groups, and in the "online reservations are full" message. Empty fields stay hidden.
+- **Only seated tables can order** (Tables card, off by default): a table can send requests only while a party is seated there, so a photo of a QR code is useless from home. Seat walk-ins on the dashboard before they order.
 
 ## Deploy the account function
 
-Creating logins and resetting passwords runs on the server (`supabase/functions/manage-staff`).
-With the Supabase CLI installed and the project linked:
+Creating logins and resetting passwords runs on the server (`supabase/functions/manage-staff`). It imports `supabase/functions/_shared/rules.js`, which the CLI bundles with it. With the Supabase CLI installed and the project linked:
 
 ```
 supabase functions deploy manage-staff
 ```
 
-## Hardening
+Staff change their own password by tapping their name at the top of any staff screen.
 
-Run `supabase/sql/14_hardening.sql` after 13 (SQL Editor, same as the others), then deploy the matching front end straight away: the reservation lookup and cancel functions now take the last 4 digits of the guest's phone number. It adds a 20-second cooldown per table, a Reject action for table requests, a cap on pending online reservations (`max_pending_reservations`, 40), and masks reservation phone numbers after `contact_retention_days` (60) days. If you change that number, change "60 days" in the reservation form notice too.
+## Security headers
 
-`public/_headers` adds security headers on Cloudflare Pages. Its Content-Security-Policy is report-only: click through every screen, and if the browser console shows no "Refused to..." lines, rename `Content-Security-Policy-Report-Only` to `Content-Security-Policy` and redeploy.
+`public/_headers` adds security headers on Cloudflare. The Content-Security-Policy is enforced. If something new is blocked (the console says "Refused to ..."), add its site to the matching part of that line.
+
+The app also asks tablets to keep the screen on while a staff page is open (Screen Wake Lock), so the live connection and the request alarm do not drop. It needs HTTPS, which Cloudflare provides.
 
 ## Turn off the old addresses
 
@@ -130,5 +135,5 @@ A printed code contains the full web address. If the address changes later, prin
 
 ## Before the restaurant uses it
 
-The tables and dishes from `supabase/sql/08_seed.sql` and `supabase/sql/10_samgyup_menu.sql` are placeholders. Replace them with the real ones through
+The tables and dishes from `supabase/sql/seed.sql` are placeholders. Replace them with the real ones through
 **Import** or the **Tables & QR** and **Menu** pages.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../supabaseClient.js'
+import { REQUEST_OPEN } from '../../lib/vocab.js'
 
 const COUNTS_POLL_MS = 30000
 
@@ -10,7 +11,7 @@ export default function useStaffCounts() {
     let active = true
     const load = async () => {
       const [requests, reservations] = await Promise.all([
-        supabase.from('refill_requests').select('request_id', { count: 'exact', head: true }).in('status', ['sent', 'accepted', 'ready']),
+        supabase.from('refill_requests').select('request_id', { count: 'exact', head: true }).in('status', REQUEST_OPEN),
         supabase.from('reservations').select('reservation_id', { count: 'exact', head: true }).eq('status', 'pending'),
       ])
       if (!active || requests.error || reservations.error) return

@@ -34,6 +34,11 @@ describe('tileDetails', () => {
     expect(tileDetails(table(), undefined, undefined)).toEqual({ tone: 'open', state: '', name: '', party: 0, time: '' })
   })
 
+  it('calls a walk-in without a name "Walk-in"', () => {
+    const session = { guest_name: null, party_size: 2 }
+    expect(tileDetails(table({ status: 'dining' }), session, undefined).name).toBe('Walk-in')
+  })
+
   it('describes the seated party', () => {
     const session = { guest_name: 'Gays', party_size: 3 }
     expect(tileDetails(table({ status: 'dining' }), session, undefined)).toMatchObject({

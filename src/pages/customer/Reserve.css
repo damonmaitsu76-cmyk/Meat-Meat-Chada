@@ -16,31 +16,18 @@
 .guests { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin: 0 0 var(--s5); }
 .guests .block-label { margin: 0; }
 
-/* Dates: a carousel you swipe sideways. The track runs out to the left edge of the sheet so the next
-   tile peeks in, and each swipe settles on a tile. "Later" is not part of the track: it stays at the
-   right edge of the carousel while the days move. */
-.day-carousel { display: flex; align-items: stretch; gap: var(--s2); margin-inline: calc(var(--s4) * -1); padding-right: var(--s4); }
-.day-viewport { position: relative; flex: 1 1 auto; min-width: 0; }
-.day-strip { display: flex; gap: var(--s2); padding: var(--s1) var(--s4); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--s4); scrollbar-width: none; }
-.day-strip::-webkit-scrollbar { display: none; }
-.day-cell { display: flex; flex: 0 0 4.25rem; scroll-snap-align: start; }
-.day-more { position: relative; display: flex; flex: 0 0 4.25rem; padding-block: var(--s1); }
-.day { flex: 1 1 auto; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 5.5rem; padding: var(--s2) var(--s1); }
-/* Arrows for a mouse: there is no scrollbar and nothing to swipe. They sit over the ends of the track and
-   hide where there is nothing more in that direction. */
-.day-nav { position: absolute; top: 50%; z-index: 1; display: none; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: var(--r-ctrl); background: var(--charcoal); color: var(--white); translate: 0 -50%; }
-.day-nav.prev { left: var(--s2); }
-.day-nav.next { right: var(--s2); }
-@media (hover: hover) and (pointer: fine) { .day-nav { display: grid; } }
-.day-carousel[data-start='true'] .day-nav.prev, .day-carousel[data-end='true'] .day-nav.next { opacity: 0; pointer-events: none; }
-/* Browsers that cannot shrink the edge tiles as they scroll (see motion.css) fade the ends of the track instead.
-   The ends are as wide as the track's padding, so tiles at rest are not touched. */
-@supports not (animation-timeline: view()) {
-  .day-strip { mask-image: linear-gradient(to right, transparent, var(--charcoal) var(--s4), var(--charcoal) calc(100% - var(--s4)), transparent); }
-}
-.day-number { font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.day-name, .day-month { font-size: var(--fs-meta); line-height: 1.2; }
-.day-icon { width: 1.9rem; height: 1.9rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Dates: the next seven days as one strip of stubs, all in view, with "Pick a later date" under it.
+   The strip is exactly as wide as the sheet's text column, so nothing runs off an edge. */
+.week { display: grid; gap: var(--s2); }
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: var(--s1); }
+.week-day { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 4.75rem; padding: var(--s2) 0; }
+.week-number { font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.week-name, .week-month { font-size: var(--fs-meta); line-height: 1.2; white-space: nowrap; }
+.week-later-wrap { position: relative; display: flex; }
+.week-later { display: flex; flex: 1 1 auto; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s4); text-align: left; }
+.week-later-text { flex: 1 1 auto; min-width: 0; }
+.week-icon { flex: 0 0 auto; width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 340px) { .week-name, .week-month { font-size: var(--fs-nav); } }
 
 /* Times: every time of the day on one board, in three parts. */
 .board { display: grid; gap: var(--s4); }

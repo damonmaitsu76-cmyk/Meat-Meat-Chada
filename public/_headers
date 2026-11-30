@@ -1,8 +1,11 @@
 # Cloudflare Pages reads this file from the build output; Vite copies public/ into dist/.
 #
-# The Content-Security-Policy line is "Report-Only" on purpose: it only logs problems in the
-# browser console and breaks nothing. After you have clicked through every screen and seen no
-# "Refused to ..." messages, delete "-Report-Only" from its name and redeploy.
+# The Content-Security-Policy is enforced (it was report-only before). It was tested with a
+# production build in Chrome on every guest and staff screen, the request alarm sound, QR
+# printing and the CSV export, with no "Refused to ..." messages. If a new feature loads something
+# from another site (a font, an analytics script, a map), add that site to the matching part of
+# the line below, or the browser blocks it. To go back to logging only, rename the header to
+# Content-Security-Policy-Report-Only.
 #
 # https://*.supabase.co is broad on purpose so this file needs no editing.
 
@@ -11,4 +14,4 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   X-Frame-Options: DENY
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'

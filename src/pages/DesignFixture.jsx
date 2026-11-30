@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Disclosure, EmptyState, Field, FilterTabs, LiveIndicator, Notice, PageToolbar, RecordCard, ResponsiveRecords, StatusChip, Stepper, Switch } from '../components/ui.jsx'
+import { toast } from '../components/toast.js'
+import { Button, Disclosure, EmptyState, Field, FilterTabs, LiveIndicator, Notice, PageToolbar, RecordCard, ResponsiveRecords, Skeleton, StatusChip, Stepper, Switch } from '../components/ui.jsx'
 import { manilaDate, shiftDate } from '../lib/dates.js'
 import AttentionList from './staff/AttentionList.jsx'
 import FloorMap from './staff/FloorMap.jsx'
@@ -91,8 +92,11 @@ export default function DesignFixture() {
           <StatusChip status="approved" />
           <StatusChip status="arrived" />
           <StatusChip status="declined" />
-          <StatusChip status="cancelled" />
-          <StatusChip status="auto_cancelled" />
+          <StatusChip status="expired" />
+          <StatusChip status="cancelled_by_guest" />
+          <StatusChip status="cancelled_by_staff" />
+          <StatusChip status="no_show" />
+          <StatusChip status="rejected" />
         </div>
       </section>
 
@@ -114,9 +118,11 @@ export default function DesignFixture() {
       </section>
 
       <section className="fixture-section">
-        <h3>Loading, access, and empty states</h3>
+        <h3>Loading, access, empty states and toasts</h3>
         <div className="fixture-state-grid">
-          <p className="hint">Loading requests…</p>
+          <Skeleton label="Loading requests" variant="cards" count={1} />
+          <Skeleton label="Loading dishes" variant="rows" count={3} />
+          <Button variant="secondary" onClick={() => toast('Table 3 added.')}>Show a toast</Button>
           <Notice tone="warn" action={<Button variant="secondary" size="small">Try again</Button>}>The floor could not be loaded.</Notice>
           <div className="fixture-no-access"><strong>Not allowed</strong><p>Your account does not have access to this page.</p></div>
           <EmptyState>No open requests.</EmptyState>
