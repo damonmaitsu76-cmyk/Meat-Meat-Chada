@@ -7,7 +7,6 @@ import { useAuth } from '../../auth/AuthContext.js'
 import { ROLE_LABEL } from '../../auth/roles.js'
 import { PASSWORD_MAX, PASSWORD_MIN, passwordProblem, usernameProblem } from '../../lib/rules.js'
 import { toast } from '../../components/toast.js'
-import './StaffAccounts.css'
 
 const ROLE_OPTIONS = [
   { key: 'staff', label: 'Staff', description: 'Dashboard, requests, reservations, and dish availability.' },

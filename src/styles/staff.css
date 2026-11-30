@@ -62,8 +62,11 @@
   .staff-top { gap: var(--s2); }
   .staff-top .brand { font-size: var(--fs-sm); }
   .staff-user { font-size: var(--fs-meta); }
-  .staff-user .role { display: none; }
-  .staff-identity { max-width: 56px; }
+  /* Phones: the brand and Log out share the first row; the account name (it opens Change
+     password) and the live status get a row of their own, so neither is squeezed to nothing. */
+  .staff-top { flex-wrap: wrap; row-gap: 0; }
+  .staff-user { order: 3; flex: 1 0 100%; justify-content: space-between; margin-top: calc(var(--s1) * -1); }
+  .staff-identity { max-width: 60%; padding-left: 0; }
   .btn-link { min-height: 44px; padding: 0 var(--s2); }
   .staff-main { padding: var(--s4); }
 }

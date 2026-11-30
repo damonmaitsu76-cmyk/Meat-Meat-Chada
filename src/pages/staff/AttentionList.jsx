@@ -1,7 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { withViewTransition } from '../../lib/viewTransition.js'
 import { glue, nextReservation, requestSummary, reservationLine } from '../../lib/floor.js'
-import './Dashboard.css'
 
 function Chevron() {
   return (

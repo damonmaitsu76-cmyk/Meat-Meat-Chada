@@ -179,6 +179,11 @@
 .slip { border: 2px dashed var(--control); border-radius: var(--r-card); background: var(--card); }
 .slip-day { font-size: var(--fs-row); }
 .slip-detail { color: var(--text-2); font-size: var(--fs-sm); }
+.slip-price { display: block; margin-top: var(--s1); color: var(--text); font-size: var(--fs-sm); font-weight: 600; }
+/* The unli price: a big display figure with its words beside it. */
+.price-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); margin: 0 0 var(--s4); color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; }
+.price-line strong { font-family: var(--font-ticket); font-size: var(--fs-title-lg); font-weight: 800; line-height: 1; color: var(--brand-dark); }
+.menu-price { margin: 0 0 var(--s3); }
 .clock-face { fill: var(--bg); stroke: var(--charcoal); stroke-width: 2.5; }
 .clock-tick { stroke: var(--control); stroke-width: 1.5; stroke-linecap: round; }
 .clock-hand { stroke: var(--charcoal); stroke-linecap: round; }

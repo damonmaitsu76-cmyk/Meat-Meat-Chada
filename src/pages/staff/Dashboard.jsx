@@ -9,7 +9,6 @@ import { DEFAULT_SLOT_MINUTES, minutesOver, minutesSince, plural } from '../../l
 import { displayName, formatDuration, guestName } from '../../lib/format.js'
 import useDismissed, { noShowKey } from '../../lib/useDismissed.js'
 import { REQUEST_OPEN, WALK_IN_LABEL } from '../../lib/vocab.js'
-import './Dashboard.css'
 import AttentionList from './AttentionList.jsx'
 import FloorMap from './FloorMap.jsx'
 

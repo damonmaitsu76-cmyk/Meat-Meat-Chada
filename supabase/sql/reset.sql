@@ -10,8 +10,9 @@
 --     the new schema.sql (the old files are gone; schema.sql is not an upgrade script);
 --   * any time you want an empty database for testing.
 --
--- What it keeps: Supabase Auth logins (auth.users) and the Edge Function. seed.sql links the
--- admin login to a profile again. Printed QR codes stop working, because tables get new codes.
+-- What it keeps: Supabase Auth logins (auth.users) and the Edge Function. seed.sql links every
+-- @chada.app login to a profile again, but only admin@, owner@ and manager@ come back as managers:
+-- everyone else comes back as staff. Promote the others again afterwards (see the end of seed.sql). Printed QR codes stop working, because tables get new codes.
 -- Download anything you want to keep (Reports > Export CSV) BEFORE running this.
 -- =====================================================================
 

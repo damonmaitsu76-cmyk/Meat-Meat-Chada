@@ -1,6 +1,5 @@
 import { formatDuration } from '../../lib/format.js'
 import { agoText, minutesOver, minutesSince, plural, seatLayout, tileDetails } from '../../lib/floor.js'
-import './Dashboard.css'
 
 // Chairs along one long side of the table. Decorative: the tile's label carries the same facts.
 function Seats({ side, seats }) {

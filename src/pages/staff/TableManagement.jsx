@@ -8,7 +8,6 @@ import { Field, Notice, PageToolbar, Skeleton, StatusChip } from '../../componen
 import { MAX_TABLE_SEATS } from '../../lib/rules.js'
 import { getSiteBaseUrl, isLocalAddress } from '../../lib/siteUrl.js'
 import { newToken } from '../../lib/token.js'
-import './TableManagement.css'
 
 const QR_OPTIONS = { width: 600, margin: 2, errorCorrectionLevel: 'M' }
 

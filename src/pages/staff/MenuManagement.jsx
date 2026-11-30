@@ -8,7 +8,6 @@ import { useAuth } from '../../auth/AuthContext.js'
 import { ADMIN_ROLES } from '../../auth/roles.js'
 import { DISH_NAME_MAX } from '../../lib/rules.js'
 import { CATEGORY_OPTIONS } from '../../lib/vocab.js'
-import './MenuManagement.css'
 
 const CATEGORIES = CATEGORY_OPTIONS
 const SAFETY_POLL_MS = 30000 // in case the live connection silently drops

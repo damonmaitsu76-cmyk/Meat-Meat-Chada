@@ -3,7 +3,6 @@ import { supabase } from '../../supabaseClient.js'
 import { toast } from '../../components/toast.js'
 import { Notice, PageToolbar, Skeleton, Switch } from '../../components/ui.jsx'
 import { facebookHref } from '../../lib/publicInfo.js'
-import './Settings.css'
 
 const KEYS = [
   'arrival_grace_minutes', 'slot_length_minutes', 'auto_release_minutes', 'orders_need_seated_table',

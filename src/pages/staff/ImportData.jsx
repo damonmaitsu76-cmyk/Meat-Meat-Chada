@@ -4,7 +4,6 @@ import { supabase } from '../../supabaseClient.js'
 import { FileDrop, Notice, PageToolbar } from '../../components/ui.jsx'
 import { downloadText } from '../../lib/download.js'
 import { IMPORT_TYPES, MAX_ROWS, existingKey, planImport } from '../../lib/importRules.js'
-import './ImportData.css'
 
 const MAX_BYTES = 1024 * 1024 // 1 MB is far more than a menu needs
 const SHOW_ROWS = 50 // how many problem rows are listed on screen

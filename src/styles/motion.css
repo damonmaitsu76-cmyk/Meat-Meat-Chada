@@ -125,8 +125,21 @@
 .error { animation: shake var(--t-slow); }
 .success, .notice { animation: drop var(--t-slow) backwards; }
 .empty-state { animation: rise var(--t-print) backwards; }
-/* Skeletons wait a moment before they fade in, so a quick load never flashes grey. They never pulse. */
+/* Skeletons wait a moment before they fade in, so a quick load never flashes grey. While they are
+   on screen a light band sweeps across them. It is the one loop in the app, and it stops the moment
+   the content arrives. background-attachment: fixed gives every grey shape the same band, so one
+   wave crosses the whole screen instead of each bar flickering on its own. */
 .skeleton { animation: fade var(--t-slow) 160ms backwards; }
+.sk-bone {
+  background-image: linear-gradient(100deg, transparent 38%, var(--shimmer) 50%, transparent 62%);
+  background-size: 200vw 100%;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation: shimmer 1.5s linear infinite;
+}
+.sk-masthead { background-image: linear-gradient(100deg, transparent 38%, var(--shimmer-ink) 50%, transparent 62%); }
+@keyframes shimmer { from { background-position: -100vw 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .sk-bone { background-image: none; } }
 .toast { animation: drop var(--t-slow) var(--ease-spring) backwards; }
 .request-progress li.filled::after { animation: bar-fill 620ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 120ms); }
 .tm-qr img { animation: stamp 520ms var(--ease-spring) backwards; }

@@ -38,6 +38,15 @@ What the schema guarantees:
 
 Changed names, for anything outside this repo: `cancel_refill_request` is now `reject_refill_request`; reservation statuses `cancelled` and `auto_cancelled` are now `cancelled_by_guest` / `cancelled_by_staff` and `no_show`; the request status `cancelled` is now `rejected`; `restaurant_tables.status` is gone (read `tables_now`).
 
+## Price
+
+The unlimited-grill price (₱299 per person) is shown on the home page, the reservation form and the QR menu. It lives in one place, `src/lib/price.js`. The link-preview image (`public/og-image.jpg`) shows it too; after changing the price, set `PRICE` in `scripts/og-image.py` and make the image again from the project root:
+
+```
+pip install pillow fonttools brotli
+python scripts/og-image.py
+```
+
 ## Settings worth filling in
 
 - **Contact** (phone number, Facebook or Messenger link): shown on the home page, on the reservation page, to big groups, and in the "online reservations are full" message. Empty fields stay hidden.

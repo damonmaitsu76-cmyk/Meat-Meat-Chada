@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { siteUrl } from '../lib/hosts.js'
 import Forbidden from './Forbidden.jsx'
 import emblem from '../assets/chada-emblem.webp'
-import './Blocked.css'
 
 function Retired() {
   const { hostname, pathname, search, hash } = window.location

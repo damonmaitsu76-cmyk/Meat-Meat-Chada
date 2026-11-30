@@ -332,8 +332,8 @@ export function LiveIndicator({ live }) {
 }
 
 
-// Grey outlines in the shape of what is loading, shown instead of "Loading…" text. They do not
-// shimmer (nothing loops); they fade in after a moment, so a fast load never flashes them.
+// Grey outlines in the shape of what is loading, shown instead of "Loading…" text. They fade in
+// after a moment, so a fast load never flashes them, and shimmer while they wait (motion.css).
 // Screen readers hear the label.
 const SKELETON_COUNT = { rows: 6, cards: 3, tiles: 8, figures: 3, form: 3, times: 12, page: 4, square: 1 }
 

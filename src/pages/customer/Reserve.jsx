@@ -9,13 +9,13 @@ import { friendlyError } from '../../lib/errors.js'
 import { normalizePhone } from '../../lib/phone.js'
 import usePublicInfo, { hasContact } from '../../lib/publicInfo.js'
 import { MAX_DAYS_AHEAD, MAX_TABLE_SEATS } from '../../lib/rules.js'
+import { PRICE_PER_PERSON, peso } from '../../lib/price.js'
 import { RESERVATION_LABEL, isOpenReservation } from '../../lib/vocab.js'
 import { showTransition } from '../../lib/viewTransition.js'
 import DayStrip from './DayStrip.jsx'
 import Slip from './Slip.jsx'
 import TimeBoard from './TimeBoard.jsx'
 import diningRoom from '../../assets/chada-dining-room.webp'
-import './Reserve.css'
 
 const STORAGE_KEY = 'chada_reservation'
 const POLL_MS = 5000
@@ -131,6 +131,7 @@ function ReservationForm({ onCreated }) {
         <img src={diningRoom} width="1568" height="673" alt="The Samgyup Chada dining room: black marble tables with tabletop grills and a neon-lit counter" />
       </figure>
       <h1>Reserve a table</h1>
+      <p className="price-line"><strong>{peso(PRICE_PER_PERSON)}</strong> per person, unlimited grill</p>
 
       <section className="part" aria-labelledby="part-when">
         <h2 className="part-title" id="part-when"><span>When</span><span className="leader" aria-hidden="true" /></h2>

@@ -48,6 +48,8 @@
   .rep-figure:not(:nth-child(3n)) { border-right: 0; }
   .rep-figure:not(:nth-child(2n)) { border-right: 1px solid var(--line); }
   .rep-summary-tier.primary .rep-figure:nth-child(n + 3), .rep-summary-tier.secondary .rep-figure:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  /* Two columns, three figures: the third takes the whole row instead of leaving a hole. */
+  .rep-summary-tier .rep-figure:nth-child(3):last-child { grid-column: 1 / -1; border-right: 0; }
   .activity-list li { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
 }
 

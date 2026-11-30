@@ -8,8 +8,8 @@ import { friendlyError } from '../../lib/errors.js'
 import { ghostOnLeave } from '../../lib/exitGhost.js'
 import { newToken } from '../../lib/token.js'
 import { groupByCategory, orderAgain } from '../../lib/tray.js'
+import { PRICE_PER_PERSON, peso } from '../../lib/price.js'
 import { CATEGORY_OPTIONS, REQUEST_LABEL, REQUEST_STEPS } from '../../lib/vocab.js'
-import './QRMenu.css'
 
 const CATEGORIES = CATEGORY_OPTIONS
 const MAX_QTY = 20
@@ -30,6 +30,7 @@ function MenuView({ items, tray, onAdd, onChangeQty, tableNumber }) {
   return (
     <>
       <h1 className="sr-only">Menu for Table {tableNumber}</h1>
+      <p className="price-line menu-price"><strong>{peso(PRICE_PER_PERSON)}</strong> per person · unlimited grill</p>
       <div className="tabs menu-tabs" role="tablist" aria-label="Menu categories" onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
         event.preventDefault()

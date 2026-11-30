@@ -9,7 +9,6 @@ import { displayName } from '../../lib/format.js'
 import { smsHref } from '../../lib/reservationSms.js'
 import useDismissed, { noShowKey } from '../../lib/useDismissed.js'
 import { RESERVATION_OPEN, isOpenReservation } from '../../lib/vocab.js'
-import './Reservations.css'
 
 const FILTERS = [
   { key: 'pending', label: 'Pending' },

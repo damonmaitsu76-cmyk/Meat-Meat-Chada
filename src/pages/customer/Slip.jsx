@@ -1,4 +1,5 @@
 import { fmtDay, fmtTime } from '../../lib/dates.js'
+import { PRICE_PER_PERSON, peso } from '../../lib/price.js'
 
 const TICKS = Array.from({ length: 12 }, (_, index) => index * 30)
 
@@ -25,6 +26,9 @@ export default function Slip({ date, time, guests }) {
         <strong className="slip-day">{date ? fmtDay(date) : 'Choose a date'}</strong>
         <span className="slip-detail">
           {time ? fmtTime(time) : 'Choose a time'} · {guests} {guests === 1 ? 'guest' : 'guests'}
+        </span>
+        <span className="slip-price">
+          {peso(PRICE_PER_PERSON)} per person{guests > 1 ? ` · about ${peso(PRICE_PER_PERSON * guests)} in all` : ''}, paid at the restaurant
         </span>
       </div>
     </div>

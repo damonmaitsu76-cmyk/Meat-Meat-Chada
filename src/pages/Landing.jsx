@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { PRICE_PER_PERSON, peso } from '../lib/price.js'
 import usePublicInfo, { facebookHref, telHref } from '../lib/publicInfo.js'
 import { withViewTransition } from '../lib/viewTransition.js'
 import diningRoom from '../assets/chada-dining-room.webp'
 import sign from '../assets/chada-sign.webp'
-import './Landing.css'
 
 const FACTS = [
   { label: 'Schedule', text: 'Open Mon-Sun from 11AM to 11PM.' },
@@ -90,6 +90,7 @@ export default function Landing() {
               </span>
             ))}
           </h1>
+          <p className="landing-price"><strong>{peso(PRICE_PER_PERSON)}</strong><span>unli grill per person</span></p>
           <div className="landing-actions">
             <Link className="landing-btn" to="/reserve" onClick={withViewTransition(navigate, '/reserve')}>Reserve a table</Link>
             <Link className="landing-link" to="/reserve#lookup" onClick={withViewTransition(navigate, '/reserve#lookup')}>Have a reservation ID?</Link>

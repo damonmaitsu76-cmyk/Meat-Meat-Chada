@@ -11,7 +11,6 @@ import ChangePassword from './ChangePassword.jsx'
 import useRequestAlarm from './useRequestAlarm.js'
 import useStaffCounts from './useStaffCounts.js'
 import useWakeLock from './useWakeLock.js'
-import '../../styles/staff.css'
 
 const NAV = [
   { to: '/staff/dashboard', label: 'Dashboard', roles: STAFF_ROLES, daily: true },

@@ -7,7 +7,6 @@ import { formatDuration } from '../../lib/format.js'
 import { downloadText } from '../../lib/download.js'
 import { arrivalFigures, buildReportCsv } from '../../lib/reportCsv.js'
 import { actorLabel } from '../../lib/vocab.js'
-import './Reports.css'
 
 const MAX_DAYS = 92
 const LOG_LIMIT = 100

@@ -5,7 +5,6 @@ import { EmptyState, Notice, PageToolbar, RecordCard, Skeleton } from '../../com
 import { plural } from '../../lib/floor.js'
 import { formatDuration } from '../../lib/format.js'
 import { REQUEST_LABEL, REQUEST_NEXT, REQUEST_OPEN } from '../../lib/vocab.js'
-import './RequestQueue.css'
 
 const NEXT = REQUEST_NEXT
 // One column per open status, in order, with the same words the guests see.

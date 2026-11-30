@@ -47,6 +47,9 @@
 }
 .landing-title span { display: block; }
 
+.landing-price { display: flex; align-items: baseline; gap: var(--s2); margin: var(--s3) 0 var(--s4); color: var(--neutral-line); font-weight: 600; }
+.landing-price strong { font-family: var(--display); font-size: var(--fs-figure-lg); font-weight: 800; line-height: 1; color: var(--bg); }
+.landing-price span { font-size: var(--fs-row); }
 .landing-actions { display: grid; gap: var(--s1); }
 .landing-btn {
   display: inline-flex;

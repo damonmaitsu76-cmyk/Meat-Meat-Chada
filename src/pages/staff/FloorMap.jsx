@@ -1,7 +1,6 @@
 import { EmptyState } from '../../components/ui.jsx'
 import { plural, summarizeFloor } from '../../lib/floor.js'
 import FloorTile from './FloorTile.jsx'
-import './Dashboard.css'
 
 // The room: a heading with a one-line count, then every active table in number order.
 export default function FloorMap({ tables, sessionByTable, bookingsByTable, requestCountByTable, slotMinutes, now, onSelect }) {

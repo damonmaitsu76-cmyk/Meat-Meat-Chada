@@ -5,7 +5,6 @@ import { homeFor } from '../../auth/roles.js'
 import { Field } from '../../components/ui.jsx'
 import { unlockRequestAlarm } from '../../lib/requestAlarm.js'
 import sign from '../../assets/chada-sign.webp'
-import '../../styles/staff.css'
 
 export default function Login() {
   const { profile, loading, authMessage, signIn } = useAuth()

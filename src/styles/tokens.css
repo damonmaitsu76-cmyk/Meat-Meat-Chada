@@ -36,6 +36,8 @@
   --chart-hover: #faf7f5;
   --print-cut: #888888;
   --scrim: rgba(29, 27, 26, 0.55);
+  --shimmer: #ffffff;        /* the light band that sweeps across a loading skeleton */
+  --shimmer-ink: #3a3735;    /* the same band on a charcoal skeleton */
 
   /* fixed layout and print spacing */
   --space-content-bottom: 104px;

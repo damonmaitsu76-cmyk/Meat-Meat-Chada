@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import emblem from '../assets/chada-emblem.webp'
-import './Blocked.css'
 
 // Shown when someone opens a staff-only page (/login, /staff/...) on any address except the staff
 // one. It never names or links to the staff address. It shares its look with Blocked.jsx.

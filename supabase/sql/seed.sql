@@ -118,6 +118,10 @@ where email like '%@chada.app'
   and split_part(email, '@', 1) ~ '^[a-z0-9._-]{3,30}$'
 on conflict (user_id) do nothing;
 
+-- Other managers: after a reset every other account comes back as staff. Promote each one again,
+-- either on the Staff accounts screen (Change role) or here, for example:
+--   update public.users set role = 'admin' where username = 'staff1';
+
 -- Checks:
 --   select category, count(*) from public.menu_items group by category order by category;
 --   select username, role, status from public.users order by username;
