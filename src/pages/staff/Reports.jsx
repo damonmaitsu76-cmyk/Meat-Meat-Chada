@@ -7,6 +7,7 @@ import { formatDuration } from '../../lib/format.js'
 import { downloadText } from '../../lib/download.js'
 import { arrivalFigures, buildReportCsv } from '../../lib/reportCsv.js'
 import { actorLabel } from '../../lib/vocab.js'
+import { staffError } from '../../lib/errors.js'
 
 const MAX_DAYS = 92
 const LOG_LIMIT = 100
@@ -125,7 +126,7 @@ export default function Reports() {
     ]).then(([reportResult, logResult]) => {
       if (cancelled) return
       const failure = reportResult.error || logResult.error
-      setResult({ key, report: failure ? null : reportResult.data, logs: failure ? [] : logResult.data, error: failure ? failure.message : '' })
+      setResult({ key, report: failure ? null : reportResult.data, logs: failure ? [] : logResult.data, error: failure ? staffError(failure) : '' })
     })
     return () => { cancelled = true }
   }, [key, from, to, refresh])

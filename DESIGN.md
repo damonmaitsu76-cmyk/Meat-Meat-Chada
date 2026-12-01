@@ -61,7 +61,10 @@ The staff floor is drawn like a floor plan, and service fills it in.
 - An open table is a dashed outline with its chairs drawn as empty outlines and its seat count in the corner. It stays quiet so tables in use stand out.
 - A table in use fills in. Dining is solid charcoal with a filled chair for each seated guest, in facing pairs. Reserved or held is warning-soft with a solid edge. Every tile is the same size in every state, so the room does not shift when guests sit.
 - State is never color alone: dashed versus solid edge, filled versus empty chairs, and a visible word (Dining, Booked, Held, Reserved) with a mono stamp for the time seated or the booking time.
-- On the floor sheet, chili red appears twice: the request flag on a tile, and the count in Needs attention.
+- On the floor sheet, chili red appears three times: the request flag on a tile, the count in Needs attention, and a table someone is at the menu of.
+- Someone at an unseated table's menu: the tile gets a solid chili edge and soft fill, its chairs are pushed out off the table edge, and the foot reads "At the menu" with a mono stamp for how long ago (and the phone count when more than one). It is never the request pill, never pulses, and lands once like any other state change. A booked table keeps its amber look and adds an "At the menu" line.
+- Blocked phones (Settings) are listed one row per table, not per phone, in their own card outside the settings form, because unblocking applies at once. Past six tables the rest fold behind "Show all".
+- Staff errors keep the database's words, but a dropped connection always reads "Cannot reach the server…", never the browser's "TypeError: Failed to fetch", and the page retries by itself when the connection returns.
 - Needs attention is one grouped list of links, in a rail beside the floor on wide screens, set off from the floor by a dashed line. Each row says what, where and how long (tables, oldest wait, next reservation). With nothing to do, the rail keeps its label and says so, so it never reads as empty space; on a phone the section is absent.
 - A table that changes state lands with one short thunk and its state block slides in. It never loops.
 - Phones show two tables per row. Wider screens fill the row with tiles of at least `--size-tile-min`.

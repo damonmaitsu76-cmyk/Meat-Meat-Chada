@@ -7,6 +7,8 @@ import { useAuth } from '../../auth/AuthContext.js'
 import { ROLE_LABEL } from '../../auth/roles.js'
 import { PASSWORD_MAX, PASSWORD_MIN, passwordProblem, usernameProblem } from '../../lib/rules.js'
 import { toast } from '../../components/toast.js'
+import { staffError } from '../../lib/errors.js'
+import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
 
 const ROLE_OPTIONS = [
   { key: 'staff', label: 'Staff', description: 'Dashboard, requests, reservations, and dish availability.' },
@@ -140,7 +142,7 @@ export default function StaffAccounts() {
         .select('user_id, username, role, status, created_at')
         .order('username')
         .then(({ data, error }) => {
-          if (error) setError(error.message)
+          if (error) setError(staffError(error))
           else {
             setUsers(data)
             setError('')
@@ -148,6 +150,7 @@ export default function StaffAccounts() {
         }),
     []
   )
+  useRetryOnReconnect(load, Boolean(error))
 
   useEffect(() => {
     load()
@@ -184,7 +187,7 @@ export default function StaffAccounts() {
       .select('user_id')
     setBusyId(null)
     if (error || data.length === 0) {
-      const message = error ? error.message : 'The change was not saved. Check your account role.'
+      const message = error ? staffError(error) : 'The change was not saved. Check your account role.'
       if (reportError) setActionError(message)
       load()
       return message

@@ -6,6 +6,9 @@ import { toast } from '../../components/toast.js'
 import { Notice, PageToolbar, Skeleton, Switch } from '../../components/ui.jsx'
 import { facebookHref } from '../../lib/publicInfo.js'
 import { plural } from '../../lib/floor.js'
+import { staffError } from '../../lib/errors.js'
+import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
+import { groupBlocked } from '../../lib/blocked.js'
 
 const KEYS = [
   'arrival_grace_minutes', 'slot_length_minutes', 'auto_release_minutes', 'orders_need_seated_table',
@@ -85,66 +88,127 @@ function validate(d) {
 }
 
 const untilTime = (iso) => new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
+const SHOWN_GROUPS = 6 // tables listed before "Show all"; the rest stay one tap away
 
 // Phones staff turned away with "Nobody's here" on the dashboard. Each stays blocked for 3 hours;
-// a manager can let one back in early. Saved at once, apart from the form's Save button.
+// a manager can let them back in early. This applies at once, so it sits in its own card outside
+// the settings form and its Save button.
 function BlockedPhones() {
   const [phones, setPhones] = useState(null)
   const [error, setError] = useState('')
-  const [busyId, setBusyId] = useState(null)
+  const [busy, setBusy] = useState(null) // a group key, 'all', or null
+  const [showAll, setShowAll] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
 
   const load = useCallback(
     () =>
       supabase.rpc('get_blocked_devices').then(({ data, error }) => {
-        if (error) setError(error.message)
+        if (error) setError(staffError(error))
         else {
-          setPhones(data)
+          setPhones(data || [])
           setError('')
         }
       }),
     []
   )
+  useRetryOnReconnect(load, Boolean(error))
 
   useEffect(() => {
     load()
   }, [load])
 
-  async function unblock(phone) {
-    setBusyId(phone.block_id)
-    const { error } = await supabase.rpc('unblock_devices', { p_block_ids: [phone.block_id] })
-    setBusyId(null)
+  // A block ends by itself after 3 hours: drop it from the list then, without a reload.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const groups = phones ? groupBlocked(phones, now) : []
+  const total = groups.reduce((sum, group) => sum + group.ids.length, 0)
+  const shown = showAll ? groups : groups.slice(0, SHOWN_GROUPS)
+
+  async function unblock(ids, key, message) {
+    setBusy(key)
+    const { error } = await supabase.rpc('unblock_devices', { p_block_ids: ids })
+    setBusy(null)
     if (error) {
-      setError(error.message)
+      setError(staffError(error))
       return
     }
-    toast(phone.table_number ? `Unblocked the phone turned away at Table ${phone.table_number}.` : 'Unblocked the phone.')
+    setError('')
+    toast(message)
     load()
   }
 
+  async function unblockAll() {
+    const ok = await confirmDialog({
+      title: `Unblock all ${plural(total, 'phone', 'phones')}?`,
+      message: 'They can open the QR menu again right away. Staff can block a phone again from the dashboard.',
+      confirmLabel: 'Unblock all',
+      cancelLabel: 'Back',
+    })
+    if (!ok) return
+    unblock(groups.flatMap((group) => group.ids), 'all', `Unblocked ${plural(total, 'phone', 'phones')}.`)
+  }
+
   return (
-    <div className="set-blocked">
-      <strong>Blocked phones</strong>
-      {error && <p className="error" role="alert">{error}</p>}
-      {phones?.length === 0 && <small className="field-hint">None. A phone is blocked for 3 hours when staff press Nobody&apos;s here on the dashboard.</small>}
-      {phones?.length > 0 && (
+    <section className="set-card set-blocked" aria-labelledby="blocked-title">
+      <div className="set-blocked-head">
+        <h2 id="blocked-title">Blocked phones</h2>
+        {total > 1 && (
+          <button className="btn secondary small" type="button" disabled={busy !== null} onClick={unblockAll}>
+            {busy === 'all' ? 'Unblocking…' : 'Unblock all'}
+          </button>
+        )}
+      </div>
+
+      {error && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={load}>Try again</button>}>{error}</Notice>}
+      {phones === null && !error && <Skeleton label="Loading blocked phones" variant="list" count={2} />}
+
+      {phones !== null && total === 0 && (
+        <p className="field-hint set-blocked-empty">No phones are blocked. Pressing Nobody&apos;s here on the dashboard blocks that table&apos;s phones for 3 hours.</p>
+      )}
+
+      {total > 0 && (
         <>
-          <small className="field-hint">{plural(phones.length, 'phone', 'phones')} cannot open the menu right now.</small>
+          <p className="field-hint">
+            {plural(total, 'phone', 'phones')} at {plural(groups.length, 'table', 'tables')} cannot open any menu. Unblocking applies at once.
+          </p>
           <ul className="set-blocked-list">
-            {phones.map((phone) => (
-              <li key={phone.block_id}>
-                <span>
-                  {phone.table_number ? `Turned away at Table ${phone.table_number}` : 'Turned away'}
-                  <small className="field-hint">Blocked until {untilTime(phone.blocked_until)}</small>
-                </span>
-                <button className="btn secondary small" type="button" disabled={busyId === phone.block_id} onClick={() => unblock(phone)}>
-                  Unblock
-                </button>
-              </li>
-            ))}
+            {shown.map((group) => {
+              const count = plural(group.ids.length, 'phone', 'phones')
+              const where = group.table ? `Table ${group.table}` : 'A removed table'
+              return (
+                <li key={group.key}>
+                  <span className="set-blocked-table" aria-hidden="true">
+                    <small>Table</small>
+                    {group.table ?? '–'}
+                  </span>
+                  <span className="set-blocked-text">
+                    <strong><span className="sr-only">{where}: </span>{count}</strong>
+                    <small className="field-hint">Back {group.ids.length > 1 ? 'by' : 'at'} {untilTime(group.until)}</small>
+                  </span>
+                  <button
+                    className="btn secondary small"
+                    type="button"
+                    disabled={busy !== null}
+                    aria-label={`Unblock ${count} at ${where}`}
+                    onClick={() => unblock(group.ids, group.key, `Unblocked ${count} at ${where}.`)}
+                  >
+                    {busy === group.key ? 'Unblocking…' : 'Unblock'}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
+          {groups.length > SHOWN_GROUPS && (
+            <button className="btn secondary small set-blocked-more" type="button" aria-expanded={showAll} onClick={() => setShowAll((value) => !value)}>
+              {showAll ? 'Show fewer' : `Show all ${groups.length} tables`}
+            </button>
+          )}
         </>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -164,7 +228,7 @@ export default function Settings() {
         .in('setting_key', KEYS)
         .then(({ data, error }) => {
           if (error) {
-            setError(error.message)
+            setError(staffError(error))
             return
           }
           const values = { ...DEFAULTS }
@@ -173,11 +237,12 @@ export default function Settings() {
           values.opening_time = values.opening_time.slice(0, 5)
           values.closing_time = values.closing_time.slice(0, 5)
           setSaved(values)
-          if (!keepDraft) setDraft(values)
+          setDraft((current) => (keepDraft && current ? current : values))
           setError('')
         }),
     []
   )
+  useRetryOnReconnect(() => load(true), Boolean(error)) // an automatic retry never throws away what was typed
 
   useEffect(() => {
     load()
@@ -249,7 +314,7 @@ export default function Settings() {
       const r = results[failedIndex]
       setActionError(
         r.error
-          ? r.error.message
+          ? staffError(r.error)
           : `The setting "${changed[failedIndex]}" was not saved. Check your account role, and that supabase/sql/schema.sql was run.`
       )
       load(true)
@@ -322,7 +387,6 @@ export default function Settings() {
                 onChange={() => change('orders_need_seated_table', draft.orders_need_seated_table === 'on' ? 'off' : 'on')}
               />
             </div>
-            <BlockedPhones />
           </section>
 
           <section className="set-card set-hours">
@@ -378,6 +442,8 @@ export default function Settings() {
           </div>
         </form>
       )}
+
+      {draft && <BlockedPhones />}
     </>
   )
 }

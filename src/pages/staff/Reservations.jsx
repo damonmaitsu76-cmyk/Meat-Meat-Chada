@@ -9,6 +9,8 @@ import { displayName } from '../../lib/format.js'
 import { smsHref } from '../../lib/reservationSms.js'
 import useDismissed, { noShowKey } from '../../lib/useDismissed.js'
 import { RESERVATION_OPEN, isOpenReservation } from '../../lib/vocab.js'
+import { staffError } from '../../lib/errors.js'
+import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
 
 const FILTERS = [
   { key: 'pending', label: 'Pending' },
@@ -55,10 +57,11 @@ export default function Reservations() {
       .order('reservation_date', { ascending: true })
       .order('reservation_time', { ascending: true })
       .then(({ data, error: loadError }) => {
-        if (loadError) setError(loadError.message)
+        if (loadError) setError(staffError(loadError))
         else { setRows(data); setError('') }
       })
   }, [])
+  useRetryOnReconnect(load, Boolean(error))
 
   useEffect(() => {
     load()
@@ -90,7 +93,7 @@ export default function Reservations() {
     setBusyId(reservation.reservation_id)
     const { data, error: actionFailure } = await call()
     setBusyId(null)
-    setActionError(actionFailure ? actionFailure.message : '')
+    setActionError(actionFailure ? staffError(actionFailure) : '')
     if (!actionFailure) {
       const result = message(data)
       if (typeof result === 'string') toast(result)
@@ -140,7 +143,7 @@ export default function Reservations() {
       .gte('capacity', reservation.guest_count)
       .order('table_number')
     if (tablesError) {
-      setActionError(tablesError.message)
+      setActionError(staffError(tablesError))
       return
     }
     setFreeTables(data)

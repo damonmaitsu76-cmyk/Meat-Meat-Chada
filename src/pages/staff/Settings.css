@@ -10,11 +10,22 @@
 .set-switch { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px dashed var(--line); }
 .set-switch-text { display: grid; gap: var(--s1); }
 .set-switch .switch { margin-top: var(--s1); }
-/* Phones turned away from the dashboard, under the switch they belong with. */
-.set-blocked { display: grid; gap: var(--s1); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px dashed var(--line); }
-.set-blocked-list { display: grid; gap: var(--s2); margin: var(--s1) 0 0; padding: 0; list-style: none; }
-.set-blocked-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-.set-blocked-list li > span { display: grid; gap: var(--s1); }
+/* Phones turned away from the dashboard. Its own card below the form, because unblocking applies at
+   once and the form's Save button does not cover it. One row per table, the table number set like
+   the floor tiles so it is found the same way; past six tables the rest fold behind "Show all". */
+.set-blocked { display: grid; gap: var(--s2); margin-top: var(--s6); }
+.set-blocked h2 { margin: 0; }
+.set-blocked-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+.set-blocked .notice { margin: 0; }
+.set-blocked-empty { margin: 0; }
+/* Rows flow into columns on a wide screen, so each Unblock button stays next to its table. */
+.set-blocked-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); column-gap: var(--s8); margin: 0; padding: 0; list-style: none; }
+.set-blocked-list li { display: grid; grid-template-columns: var(--s12) minmax(0, 1fr) auto; align-items: center; gap: var(--s3); min-height: 64px; padding: var(--s2) 0; border-top: 1px dashed var(--line); }
+.set-blocked-table { display: grid; gap: var(--s1); font-family: var(--font-display); font-size: var(--fs-figure); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.set-blocked-table small { color: var(--text-3); font-family: var(--font-body); font-size: var(--fs-meta); font-weight: 400; }
+.set-blocked-text { display: grid; gap: var(--s1); min-width: 0; }
+.set-blocked-text strong { font-size: var(--fs-row); }
+.set-blocked-more { justify-self: start; }
 
 @media (min-width: 720px) {
   .set-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }

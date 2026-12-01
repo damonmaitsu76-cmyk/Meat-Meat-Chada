@@ -214,8 +214,8 @@
 .seats { transition: translate var(--t-press); }
 .attention-chevron { transition: transform var(--t-press); }
 @media (hover: hover) {
-  .tile:hover .seats.top { translate: 0 -3px; }
-  .tile:hover .seats.bottom { translate: 0 3px; }
+  .tile:not(.present):hover .seats.top { translate: 0 -3px; }
+  .tile:not(.present):hover .seats.bottom { translate: 0 3px; }
   .attention-row:hover .attention-chevron { transform: translateX(var(--s1)); }
 }
 
@@ -318,6 +318,9 @@
 
 /* ---------- the floor: a table that changes state lands with a small thunk ---------- */
 .tile.dining, .tile.reserved { animation: tile-thunk 480ms var(--ease-spring); }
+/* Someone opens the menu at an empty table: the tile lands once and the chairs slide out. Once. */
+.tile.present { animation: tile-thunk 480ms var(--ease-spring); }
+.tile.present .seats { transition: translate 420ms var(--ease-spring); }
 .tile-flag { animation: stamp var(--t-press) backwards; }
 .dash-rail > * { animation: rise var(--t-print) backwards; animation-delay: calc(var(--i) * var(--stagger) + 120ms); }
 

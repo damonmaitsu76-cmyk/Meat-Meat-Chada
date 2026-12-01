@@ -30,7 +30,7 @@ export default function FloorMap({ tables, sessionByTable, bookingsByTable, requ
                 session={sessionByTable[table.table_id]}
                 booking={(bookingsByTable[table.table_id] || [])[0]}
                 requestCount={requestCountByTable[table.table_id] || 0}
-                present={Boolean(presenceByTable[table.table_id])}
+                presence={presenceByTable[table.table_id]}
                 slotMinutes={slotMinutes}
                 now={now}
                 onSelect={() => onSelect(table.table_id)}

@@ -5,6 +5,8 @@ import { EmptyState, Notice, PageToolbar, RecordCard, Skeleton } from '../../com
 import { plural } from '../../lib/floor.js'
 import { formatDuration } from '../../lib/format.js'
 import { REQUEST_LABEL, REQUEST_NEXT, REQUEST_OPEN } from '../../lib/vocab.js'
+import { staffError } from '../../lib/errors.js'
+import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
 
 const NEXT = REQUEST_NEXT
 // One column per open status, in order, with the same words the guests see.
@@ -99,10 +101,11 @@ export default function RequestQueue() {
       .or(`status.in.(${REQUEST_OPEN.join(',')}),and(status.eq.served,created_at.gte.${since})`)
       .order('created_at', { ascending: true })
       .then(({ data, error: loadError }) => {
-        if (loadError) setError(loadError.message)
+        if (loadError) setError(staffError(loadError))
         else { setRequests(data); setError('') }
       })
   }, [])
+  useRetryOnReconnect(load, Boolean(error))
 
   useEffect(() => {
     load()
@@ -131,7 +134,7 @@ export default function RequestQueue() {
       p_status: next.status,
     })
     setBusyId(null)
-    setActionError(advanceError ? advanceError.message : '')
+    setActionError(advanceError ? staffError(advanceError) : '')
     load()
   }
 
@@ -148,7 +151,7 @@ export default function RequestQueue() {
     setBusyId(request.request_id)
     const { error: rejectError } = await supabase.rpc('reject_refill_request', { p_request_id: request.request_id })
     setBusyId(null)
-    setActionError(rejectError ? rejectError.message : '')
+    setActionError(rejectError ? staffError(rejectError) : '')
     load()
   }
 
@@ -172,7 +175,7 @@ export default function RequestQueue() {
     )
     setBusyGroup(null)
     const failed = results.find((result) => result.error)
-    setActionError(failed ? failed.error.message : '')
+    setActionError(failed ? staffError(failed.error) : '')
     load()
   }
 

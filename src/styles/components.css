@@ -70,7 +70,11 @@ a.btn { text-decoration: none; }
 .status-chip.warn { color: var(--warn); background: var(--warn-soft); }
 .status-chip.muted { color: var(--text-2); background: var(--ink-soft); }
 
-.notice { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-card); }
+.notice { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s3); margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-card); }
+/* The message takes the room; the action button keeps its full label and drops under a long
+   message on a narrow phone instead of being squeezed ("ry agai"). */
+.notice > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.notice > .btn { flex: none; }
 .notice-info { background: var(--ink-soft); color: var(--text); }
 .notice-warn { background: var(--warn-soft); color: var(--warn); }
 .notice strong { display: block; margin-bottom: var(--s1); }

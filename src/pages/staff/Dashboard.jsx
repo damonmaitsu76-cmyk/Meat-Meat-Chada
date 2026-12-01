@@ -12,6 +12,8 @@ import useDismissed, { noShowKey } from '../../lib/useDismissed.js'
 import { REQUEST_OPEN, WALK_IN_LABEL } from '../../lib/vocab.js'
 import AttentionList from './AttentionList.jsx'
 import FloorMap from './FloorMap.jsx'
+import { staffError } from '../../lib/errors.js'
+import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
 
 const NOTICE_HOURS = 2 // how long a released no-show stays in the notice box
 const SAFETY_POLL_MS = 30000 // in case the live connection silently drops
@@ -46,7 +48,7 @@ function TablePanel({ table, session, bookings, presence, slotMinutes, autoRelea
     const { data, error } = await call()
     setBusy(false)
     if (error) {
-      setError(error.message)
+      setError(staffError(error))
       return
     }
     onDone(message(data))
@@ -88,7 +90,7 @@ function TablePanel({ table, session, bookings, presence, slotMinutes, autoRelea
     const { data, error } = await supabase.rpc('reject_presence', { p_table_id: table.table_id })
     setBusy(false)
     if (error) {
-      setError(error.message)
+      setError(staffError(error))
       return
     }
     const ids = data?.block_ids || []
@@ -102,7 +104,7 @@ function TablePanel({ table, session, bookings, presence, slotMinutes, autoRelea
               label: 'Undo',
               onClick: () =>
                 supabase.rpc('unblock_devices', { p_block_ids: ids }).then(({ error: undoError }) =>
-                  toast(undoError ? undoError.message : `Unblocked. Table ${table.table_number} can open its menu again.`, { tone: undoError ? 'warn' : 'ok' })
+                  toast(undoError ? staffError(undoError) : `Unblocked. Table ${table.table_number} can open its menu again.`, { tone: undoError ? 'warn' : 'ok' })
                 ),
             },
           }
@@ -331,7 +333,7 @@ export default function Dashboard() {
     ])
     const failed = [t, s, r, q].find((x) => x.error)
     if (failed) {
-      setError(failed.error.message)
+      setError(staffError(failed.error))
       return
     }
     // If a setting cannot be read, fall back to its default instead of blocking the floor.
@@ -342,6 +344,7 @@ export default function Dashboard() {
     setData({ tables: t.data, sessions: s.data, reservations: r.data, requests: q.data, slotMinutes, autoReleaseMinutes, seatFirst })
     setError('')
   }, [])
+  useRetryOnReconnect(load, Boolean(error))
 
   // Several changes often arrive together, so wait a moment and reload once.
   const reloadSoon = useCallback(() => {
@@ -454,7 +457,7 @@ export default function Dashboard() {
     <>
       <PageToolbar title="Dashboard" live={live} />
 
-      {error && <div className="load-error"><p className="error">{error}</p><button className="btn secondary small" type="button" onClick={load}>Try again</button></div>}
+      {error && <Notice tone="warn" action={<button className="btn secondary small" type="button" onClick={load}>Try again</button>}>{data ? `${error} The floor below may be out of date.` : error}</Notice>}
       {data === null && !error && <Skeleton label="Loading the floor" variant="tiles" />}
 
       {data && (

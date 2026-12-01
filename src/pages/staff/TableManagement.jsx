@@ -8,6 +8,8 @@ import { Field, Notice, PageToolbar, Skeleton, StatusChip } from '../../componen
 import { MAX_TABLE_SEATS } from '../../lib/rules.js'
 import { getSiteBaseUrl, isLocalAddress } from '../../lib/siteUrl.js'
 import { newToken } from '../../lib/token.js'
+import { staffError } from '../../lib/errors.js'
+import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
 
 const QR_OPTIONS = { width: 600, margin: 2, errorCorrectionLevel: 'M' }
 
@@ -16,7 +18,7 @@ function friendly(error) {
     return 'That table number is already used, maybe by a removed table. Restore that table or choose another number.'
   }
   if (error.code === '23514') return `Table number must be above zero, and seats from 1 to ${MAX_TABLE_SEATS}.`
-  return error.message
+  return staffError(error)
 }
 
 // Why a table cannot be removed right now (empty text = it can).
@@ -29,7 +31,7 @@ async function removalBlocker(t) {
     .select('reservation_code')
     .eq('table_id', t.table_id)
     .eq('status', 'approved')
-  if (error) return error.message
+  if (error) return staffError(error)
   if (data.length > 0) {
     const codes = data.map((r) => r.reservation_code).join(', ')
     return `Table ${t.table_number} still has approved bookings (${codes}). Remove it once they are done.`
@@ -146,7 +148,7 @@ export default function TableManagement() {
         .select('table_id, table_number, capacity, qr_token, status, is_active')
         .order('table_number')
         .then(({ data, error }) => {
-          if (error) setError(error.message)
+          if (error) setError(staffError(error))
           else {
             setTables(data)
             setError('')
@@ -154,6 +156,7 @@ export default function TableManagement() {
         }),
     []
   )
+  useRetryOnReconnect(load, Boolean(error))
 
   useEffect(() => {
     load()

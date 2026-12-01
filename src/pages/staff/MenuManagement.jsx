@@ -8,6 +8,8 @@ import { useAuth } from '../../auth/AuthContext.js'
 import { ADMIN_ROLES } from '../../auth/roles.js'
 import { plural } from '../../lib/floor.js'
 import { CATEGORY_LABEL_MAX, DISH_NAME_MAX } from '../../lib/rules.js'
+import { staffError } from '../../lib/errors.js'
+import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
 
 const SAFETY_POLL_MS = 30000 // in case the live connection silently drops
 
@@ -16,7 +18,7 @@ let channelSeq = 0
 function friendly(error) {
   if (error.code === '23505') return 'That dish already exists in this category.'
   if (error.code === '23514') return 'Enter a dish name.'
-  return error.message
+  return staffError(error)
 }
 
 // Spaces tidied the way the database stores a category name.
@@ -25,7 +27,7 @@ const tidy = (text) => text.trim().replace(/\s+/g, ' ')
 function categoryError(error) {
   if (error.code === '23505') return 'Another category already has that name.'
   if (error.code === '23503') return 'This category still has dishes. Move them to another category or delete them first.'
-  return error.message
+  return staffError(error)
 }
 
 // Managers rename, add and delete the categories (the tabs on the guest menu). Each row saves on
@@ -207,7 +209,7 @@ export default function MenuManagement() {
           .order('label'),
       ]).then(([dishes, groups]) => {
         const failed = dishes.error || groups.error
-        if (failed) setError(failed.message)
+        if (failed) setError(staffError(failed))
         else {
           setCategories(groups.data.map((c) => ({ key: c.category_key, label: c.label })))
           setItems(dishes.data)
@@ -216,6 +218,7 @@ export default function MenuManagement() {
       }),
     []
   )
+  useRetryOnReconnect(load, Boolean(error))
 
   // Load, then stay up to date: Supabase Realtime pushes a change, we reload the list.
   useEffect(() => {
@@ -243,7 +246,7 @@ export default function MenuManagement() {
       p_available: !item.is_available,
     })
     setBusyId(null)
-    setActionError(error ? error.message : '')
+    setActionError(error ? staffError(error) : '')
     load()
   }
 

@@ -159,6 +159,11 @@ export default function DesignFixture() {
           sessionByTable={floor.sessionByTable}
           bookingsByTable={floor.bookingsByTable}
           requestCountByTable={floor.requestCountByTable}
+          presenceByTable={{
+            2: { table_id: 2, devices: 1, since: new Date(now - 4 * 60000).toISOString() },
+            5: { table_id: 5, devices: 2, since: new Date(now - 60000).toISOString() },
+            8: { table_id: 8, devices: 3, since: new Date(now).toISOString() },
+          }}
           slotMinutes={90}
           now={now}
           onSelect={() => {}}

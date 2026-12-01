@@ -1,6 +1,4 @@
 /* Live floor view. Shared controls and states live in components.css. */
-.load-error { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s4); }
-.load-error .error { margin: 0; }
 
 /* Needs attention: one grouped list. Each row says what, where and how long, and links to the screen where it is handled. */
 .attention { margin: 0 0 var(--s8); }
@@ -102,10 +100,20 @@ button.attention-row { width: 100%; border: 0; border-radius: 0; background: tra
 .tile-party { color: var(--text-2); font-size: var(--fs-meta); }
 .tile-capacity { color: var(--text-3); font-size: var(--fs-meta); }
 @keyframes tile-in { from { opacity: 0; transform: translateY(var(--s1)); } }
-/* Someone has this table's QR menu open and nobody is seated: the tile lights up until staff seat
-   them or press "Nobody's here". The border is drawn inside, so the tile keeps its size. */
-.tile.present { border-style: solid; border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); animation: tile-glow 1.8s ease-in-out infinite; }
-@keyframes tile-glow { 50% { box-shadow: inset 0 0 0 1px var(--brand), 0 0 0 6px color-mix(in srgb, var(--brand) 22%, transparent); } }
+/* Someone has this table's QR menu open and nobody is seated. The chairs are pulled out (pushed off
+   the table edge, outlined in chili red) and the foot reads "At the menu" with a stamp, so the change
+   is in shape and words, not colour alone. A 2px border drawn inside keeps the tile's size. Nothing
+   loops: the tile settles once when someone arrives (motion.css). */
+.tile.present { border-style: solid; border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.tile.present .seats.top { translate: 0 calc(-1 * var(--s1)); }
+.tile.present .seats.bottom { translate: 0 var(--s1); }
+.tile.present .seat { border-color: var(--brand); }
+.tile-present-foot { border-top-color: var(--brand); }
+.tile-present-foot .tile-state-word, .tile-present-line { color: var(--danger); }
+.tile-present-foot .tile-stamp { color: var(--danger); white-space: normal; }
+.tile-present-line { font-size: var(--fs-meta); font-weight: 700; }
+/* A booked table with someone at its menu keeps its amber look; only the extra line is red. */
+.tile.reserved.present { border-color: var(--warn-line); background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--brand); }
 
 .panel-meta { margin: 0 0 var(--s2); color: var(--text-2); font-size: var(--fs-sm); }
 .panel-section { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }

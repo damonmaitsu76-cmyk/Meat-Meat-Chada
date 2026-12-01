@@ -4,6 +4,7 @@ import { supabase } from '../../supabaseClient.js'
 import { FileDrop, Notice, PageToolbar } from '../../components/ui.jsx'
 import { downloadText } from '../../lib/download.js'
 import { IMPORT_TYPES, MAX_ROWS, existingKey, planImport } from '../../lib/importRules.js'
+import { staffError } from '../../lib/errors.js'
 
 const MAX_BYTES = 1024 * 1024 // 1 MB is far more than a menu needs
 const SHOW_ROWS = 50 // how many problem rows are listed on screen
@@ -111,7 +112,7 @@ export default function ImportData() {
           throw new Error(
             insertError.code === '23505'
               ? 'Something in the file was added by someone else while it was being checked. Nothing was imported. Try again.'
-              : insertError.message
+              : staffError(insertError)
           )
         }
       }
@@ -136,7 +137,7 @@ export default function ImportData() {
       setFile(null)
       setFileKey((k) => k + 1)
     } catch (e) {
-      setError(e.message || 'The file could not be read.')
+      setError(staffError(e) || 'The file could not be read.')
     } finally {
       setBusy(false)
     }

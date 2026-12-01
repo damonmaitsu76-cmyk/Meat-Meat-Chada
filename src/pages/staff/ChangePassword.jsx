@@ -4,6 +4,7 @@ import { toast } from '../../components/toast.js'
 import { Field } from '../../components/ui.jsx'
 import { PASSWORD_MAX, PASSWORD_MIN, loginEmail, passwordProblem } from '../../lib/rules.js'
 import { supabase } from '../../supabaseClient.js'
+import { staffError } from '../../lib/errors.js'
 
 // Any staff member changes their own password. The current password is checked first, so a
 // tablet left logged in cannot be used to lock its owner out.
@@ -29,13 +30,13 @@ export default function ChangePassword({ username, onClose }) {
     const check = await supabase.auth.signInWithPassword({ email: loginEmail(username), password: current })
     if (check.error) {
       setBusy(false)
-      setError(check.error.message === 'Invalid login credentials' ? 'Your current password is wrong.' : check.error.message)
+      setError(check.error.message === 'Invalid login credentials' ? 'Your current password is wrong.' : staffError(check.error))
       return
     }
     const { error: updateError } = await supabase.auth.updateUser({ password: next })
     setBusy(false)
     if (updateError) {
-      setError(updateError.message)
+      setError(staffError(updateError))
       return
     }
     supabase.rpc('log_own_password_change').then(() => {}) // the activity log; the change itself is done
