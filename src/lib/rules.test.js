@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DISH_NAME_MAX, GUEST_NAME_MAX, MAX_DAYS_AHEAD, MAX_TABLE_SEATS, MENU_CATEGORIES, ROLES, USERNAME_PATTERN, loginEmail, passwordProblem, usernameProblem } from './rules.js'
+import { CATEGORY_LABEL_MAX, DISH_NAME_MAX, GUEST_NAME_MAX, MAX_DAYS_AHEAD, MAX_TABLE_SEATS, ROLES, USERNAME_PATTERN, loginEmail, passwordProblem, usernameProblem } from './rules.js'
 import { REQUEST_OPEN, REQUEST_STATUSES, RESERVATION_OPEN, RESERVATION_STATUSES } from './vocab.js'
 
 // The database repeats these rules. Reading schema.sql here keeps the two copies from drifting.
@@ -19,7 +19,8 @@ describe('rules shared with the database', () => {
   })
 
   it('uses the same menu categories and name lengths', () => {
-    expect(schema).toContain(`check (category in (${quoted(MENU_CATEGORIES)}))`)
+    expect(schema).toContain(`label        text not null check (length(trim(label)) between 1 and ${CATEGORY_LABEL_MAX})`)
+    expect(schema).toContain(`if length(v_label) not between 1 and ${CATEGORY_LABEL_MAX} then`)
     expect(schema).toContain(`check (length(trim(item_name)) between 1 and ${DISH_NAME_MAX})`)
     expect(schema).toContain(`check (length(trim(customer_name)) between 1 and ${GUEST_NAME_MAX})`)
     expect(schema).toContain(`local_now()::date + ${MAX_DAYS_AHEAD}`)

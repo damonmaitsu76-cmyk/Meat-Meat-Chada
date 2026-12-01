@@ -26,6 +26,8 @@
 .btn-link { min-height: 44px; padding: 0 var(--s3); border: 1px solid var(--white); border-radius: var(--r-ctrl); background: transparent; color: var(--white); font-weight: 600; }
 .btn-link:hover { background: var(--text-2); }
 .btn-link:focus-visible { outline-color: var(--white); }
+.staff-mute { display: inline-grid; place-items: center; width: 44px; padding: 0; }
+.staff-mute[aria-pressed='true'] { border-style: dashed; color: var(--neutral-line); }
 .staff-nav {
   display: flex;
   gap: var(--s1);

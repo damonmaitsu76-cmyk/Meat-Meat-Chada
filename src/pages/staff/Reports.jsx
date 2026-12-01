@@ -84,6 +84,7 @@ function describe(log) {
     case 'guest_cancel:reservation': return <>The guest cancelled {ticket(details.reservation_code)}</>
     case 'change_own_password:users': return `Changed their own password`
     case 'auto_end:dining_session': return `Freed Table ${details.table_number} automatically after no new request for ${details.quiet_minutes} min`
+    case 'block:blocked_devices': return `Blocked ${details.devices === 1 ? 'a phone' : `${details.devices} phones`} at Table ${details.table_number} for 3 hours (nobody was there)`
     case 'reject:refill_request': return <>Rejected request {ticket(details.request_number)} from Table {details.table_number}</>
     case 'import:menu_items':
     case 'import:restaurant_tables': return `Imported ${log.record_type === 'menu_items' ? 'menu items' : 'tables'}: ${details.imported} saved, ${details.skipped} skipped, ${details.failed} failed`

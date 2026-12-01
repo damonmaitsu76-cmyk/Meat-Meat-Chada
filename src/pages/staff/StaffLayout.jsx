@@ -1,4 +1,5 @@
-import { Suspense, useCallback, useState } from 'react'
+import { Suspense, useCallback, useState, useSyncExternalStore } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.js'
 import { ADMIN_ROLES, ROLE_LABEL, STAFF_ROLES } from '../../auth/roles.js'
@@ -7,8 +8,11 @@ import Modal from '../../components/Modal.jsx'
 import { withViewTransition } from '../../lib/viewTransition.js'
 import { LiveStatusContext } from '../../components/liveStatus.js'
 import { LiveIndicator, Skeleton } from '../../components/ui.jsx'
+import { toast } from '../../components/toast.js'
+import { isMuted, setMuted, subscribeMuted } from '../../lib/cues.js'
 import ChangePassword from './ChangePassword.jsx'
 import useRequestAlarm from './useRequestAlarm.js'
+import useStaffCues from './useStaffCues.js'
 import useStaffCounts from './useStaffCounts.js'
 import useWakeLock from './useWakeLock.js'
 
@@ -24,6 +28,21 @@ const NAV = [
   { to: '/staff/settings', label: 'Settings', roles: ADMIN_ROLES },
 ]
 
+// Mutes the chimes on this device (lib/cues.js). The request alarm still rings: a table that
+// is waiting must never go unheard.
+function MuteButton() {
+  const muted = useSyncExternalStore(subscribeMuted, isMuted)
+  function flip() {
+    setMuted(!muted)
+    toast(muted ? 'Sounds are back on for this device.' : 'Chimes muted on this device. New requests still ring.')
+  }
+  return (
+    <button type="button" className="btn-link staff-mute" aria-pressed={muted} aria-label={muted ? 'Turn chimes back on' : 'Mute chimes on this device'} title={muted ? 'Chimes muted' : 'Chimes on'} onClick={flip}>
+      {muted ? <VolumeX size={20} aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
+    </button>
+  )
+}
+
 function CountLabel({ item, counts }) {
   const count = item.to === '/staff/requests' ? counts.requests : item.to === '/staff/reservations' ? counts.reservations : 0
   const extra = item.to === '/staff/requests' ? 'active' : 'pending'
@@ -36,6 +55,7 @@ export default function StaffLayout() {
   const location = useLocation()
   const counts = useStaffCounts()
   useRequestAlarm()
+  useStaffCues()
   useWakeLock()
   const [moreOpen, setMoreOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
@@ -60,6 +80,7 @@ export default function StaffLayout() {
             <button type="button" className="staff-identity" aria-label={`${profile.username}: change your password`} onClick={() => setPasswordOpen(true)}>{profile.username}<span className="role"> · {ROLE_LABEL[profile.role] || profile.role}</span></button>
             <LiveIndicator live={live} />
           </span>
+          <MuteButton />
           <button className="btn-link" type="button" onClick={logout}>Log out</button>
         </header>
 

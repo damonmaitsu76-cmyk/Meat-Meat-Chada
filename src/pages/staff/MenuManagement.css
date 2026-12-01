@@ -10,9 +10,19 @@
 .mm-off .mm-name { color: var(--text-2); }
 .mm-row-actions, .mm-avail { display: flex; align-items: center; gap: var(--s3); }
 .mm-row-actions { flex: 0 0 auto; }
-.mm-edit { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; align-items: center; gap: var(--s2); width: 100%; }
+.mm-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2); width: 100%; }
+/* The category picker gets its own row: managers can add categories, so it may hold many. */
+.mm-edit .segmented { grid-column: 1 / -1; grid-row: 2; }
 .mm-edit-input { min-width: 0; }
 .mm-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* Categories window: one row per category, then the form for a new one. */
+.mm-cat-list { list-style: none; margin: 0 0 var(--s4); padding: 0; }
+.mm-cat-list li + li { border-top: 1px solid var(--line); }
+.mm-cat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s2); padding: var(--s2) 0; }
+.mm-cat-input { min-width: 0; }
+.mm-cat-count { min-width: 4.5rem; color: var(--text-2); font-size: var(--fs-sm); text-align: right; white-space: nowrap; }
+.mm-cat-add { padding-top: var(--s4); border-top: 1px dashed var(--line); }
 
 @media (max-width: 560px) {
   .mm-list { padding-inline: var(--s3); }
@@ -22,4 +32,7 @@
   .mm-edit { grid-template-columns: minmax(0, 1fr); }
   .mm-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mm-actions .btn { padding-inline: var(--s2); }
+  .mm-edit .segmented { grid-row: auto; }
+  .mm-cat-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .mm-cat-row .mm-actions { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

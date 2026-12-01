@@ -10,3 +10,22 @@ export function newToken() {
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
+
+// This browser's id for the QR menu: the dashboard counts it as "someone at the menu", and staff
+// can block it for a while. Kept across visits; a browser that cannot store it gets a new id
+// each time the page loads, which only means it cannot be told apart from a new phone.
+const DEVICE_KEY = 'chada-device'
+let deviceId = null
+export function getDeviceId() {
+  if (deviceId) return deviceId
+  try {
+    deviceId = localStorage.getItem(DEVICE_KEY)
+    if (!deviceId) {
+      deviceId = newToken()
+      localStorage.setItem(DEVICE_KEY, deviceId)
+    }
+  } catch {
+    deviceId = deviceId || newToken()
+  }
+  return deviceId
+}

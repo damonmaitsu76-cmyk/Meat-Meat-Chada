@@ -3,10 +3,9 @@
 // menu_items.csv         columns: item_name, category, is_available (yes/no, optional)
 // restaurant_tables.csv  columns: table_number, capacity, is_active (yes/no, optional)
 
-import { DISH_NAME_MAX, MAX_TABLE_SEATS, MENU_CATEGORIES } from './rules.js'
+import { DISH_NAME_MAX, MAX_TABLE_SEATS } from './rules.js'
 
 // The shared rules (the database checks the same ones). Re-exported for older imports.
-export const CATEGORIES = MENU_CATEGORIES
 export { MAX_TABLE_SEATS }
 export const MAX_ROWS = 500
 
@@ -40,12 +39,16 @@ function readYesNo(raw, fallback) {
 
 // Each checker returns { record, key } for a good row, or { reason } for a bad one.
 // "key" is what makes two rows the same dish or the same table.
-function checkMenuRow(row) {
+// categories: the menu's categories as [{ key, label }]. A row may name one by its label
+// ("Add-ons") or by its key ("add-on"), in any capitals.
+function checkMenuRow(row, categories) {
   const name = text(row.item_name).replace(/\s+/g, ' ')
-  const category = text(row.category).toLowerCase()
+  const given = text(row.category).replace(/\s+/g, ' ').toLowerCase()
   if (!name) return { reason: 'The dish name is blank.' }
   if (name.length > DISH_NAME_MAX) return { reason: `The dish name is longer than ${DISH_NAME_MAX} characters.` }
-  if (!CATEGORIES.includes(category)) return { reason: 'The category must be meats, sides, drinks, or add-on.' }
+  const match = categories.find((c) => c.key === given || c.label.toLowerCase() === given)
+  if (!match) return { reason: `The category must be one of the menu's categories: ${categories.map((c) => c.label).join(', ')}.` }
+  const category = match.key
   const available = readYesNo(row.is_available, true)
   if (available.error) return { reason: 'Availability must be yes or no.' }
   return {
@@ -83,8 +86,9 @@ export function existingKey(typeKey, row) {
 
 // Sorts every row of the file into: records to save, rows skipped (already there),
 // and rows that failed the checks. "row" counts the data rows, starting at 1.
-export function planImport(typeKey, rows, existingKeys) {
-  const check = typeKey === 'menu' ? checkMenuRow : checkTableRow
+// categories is only needed for the menu: [{ key, label }].
+export function planImport(typeKey, rows, existingKeys, categories = []) {
+  const check = typeKey === 'menu' ? (data) => checkMenuRow(data, categories) : checkTableRow
   const seen = new Set(existingKeys)
   const records = []
   const skipped = []

@@ -6,10 +6,9 @@ import { toast } from '../../components/toast.js'
 import { EmptyState, Field, Notice, PageToolbar, Segmented, Skeleton, Switch } from '../../components/ui.jsx'
 import { useAuth } from '../../auth/AuthContext.js'
 import { ADMIN_ROLES } from '../../auth/roles.js'
-import { DISH_NAME_MAX } from '../../lib/rules.js'
-import { CATEGORY_OPTIONS } from '../../lib/vocab.js'
+import { plural } from '../../lib/floor.js'
+import { CATEGORY_LABEL_MAX, DISH_NAME_MAX } from '../../lib/rules.js'
 
-const CATEGORIES = CATEGORY_OPTIONS
 const SAFETY_POLL_MS = 30000 // in case the live connection silently drops
 
 let channelSeq = 0
@@ -20,9 +19,143 @@ function friendly(error) {
   return error.message
 }
 
-function AddDishModal({ adding, onClose, onAdd }) {
+// Spaces tidied the way the database stores a category name.
+const tidy = (text) => text.trim().replace(/\s+/g, ' ')
+
+function categoryError(error) {
+  if (error.code === '23505') return 'Another category already has that name.'
+  if (error.code === '23503') return 'This category still has dishes. Move them to another category or delete them first.'
+  return error.message
+}
+
+// Managers rename, add and delete the categories (the tabs on the guest menu). Each row saves on
+// its own; a category keeps its dishes when it is renamed.
+function CategoriesModal({ categories, dishCounts, onClose, onChanged }) {
+  const [names, setNames] = useState({}) // edits in progress, by category key
+  const [newName, setNewName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function rename(event, category) {
+    event.preventDefault()
+    const label = tidy(names[category.key] ?? category.label)
+    if (!label) {
+      setError('Enter a name for the category.')
+      return
+    }
+    setBusy(true)
+    const { data, error } = await supabase
+      .from('menu_categories')
+      .update({ label })
+      .eq('category_key', category.key)
+      .select('category_key')
+    setBusy(false)
+    if (error || data.length === 0) {
+      setError(error ? categoryError(error) : 'The category was not renamed. Check your account role.')
+      return
+    }
+    setError('')
+    setNames((current) => {
+      const next = { ...current }
+      delete next[category.key]
+      return next
+    })
+    toast(`${category.label} renamed to ${label}.`)
+    onChanged()
+  }
+
+  async function remove(category) {
+    const count = dishCounts[category.key] || 0
+    if (count > 0) {
+      setError(`${category.label} still has ${plural(count, 'dish', 'dishes')}. Move them to another category or delete them first.`)
+      return
+    }
+    if (categories.length === 1) {
+      setError('The menu needs at least one category.')
+      return
+    }
+    const ok = await confirmDialog({
+      title: `Delete ${category.label}?`,
+      message: 'Its tab leaves the guest menu.',
+      confirmLabel: 'Delete category',
+      danger: true,
+    })
+    if (!ok) return
+    setBusy(true)
+    const { data, error } = await supabase
+      .from('menu_categories')
+      .delete()
+      .eq('category_key', category.key)
+      .select('category_key')
+    setBusy(false)
+    if (error || data.length === 0) {
+      setError(error ? categoryError(error) : 'The category was not deleted. Check your account role.')
+      return
+    }
+    setError('')
+    toast(`${category.label} deleted.`)
+    onChanged()
+  }
+
+  async function add(event) {
+    event.preventDefault()
+    const label = tidy(newName)
+    if (!label) {
+      setError('Enter a name for the new category.')
+      return
+    }
+    setBusy(true)
+    const { error } = await supabase.rpc('add_menu_category', { p_label: label })
+    setBusy(false)
+    if (error) {
+      setError(categoryError(error))
+      return
+    }
+    setError('')
+    setNewName('')
+    toast(`${label} added. Guests see its tab once it has a dish.`)
+    onChanged()
+  }
+
+  return (
+    <Modal title="Menu categories" onClose={onClose}>
+      <ul className="mm-cat-list">
+        {categories.map((category) => {
+          const value = names[category.key] ?? category.label
+          const changed = tidy(value) !== category.label
+          return (
+            <li key={category.key}>
+              <form className="mm-cat-row" onSubmit={(event) => rename(event, category)}>
+                <input
+                  className="mm-cat-input"
+                  type="text"
+                  maxLength={CATEGORY_LABEL_MAX}
+                  aria-label={`Name of the ${category.label} category`}
+                  value={value}
+                  onChange={(event) => setNames((current) => ({ ...current, [category.key]: event.target.value }))}
+                />
+                <span className="mm-cat-count">{plural(dishCounts[category.key] || 0, 'dish', 'dishes')}</span>
+                <div className="mm-actions">
+                  <button className="btn small" type="submit" disabled={busy || !changed}>Save</button>
+                  <button className="btn small danger" type="button" disabled={busy} onClick={() => remove(category)}>Delete</button>
+                </div>
+              </form>
+            </li>
+          )
+        })}
+      </ul>
+      {error && <p className="error" role="alert">{error}</p>}
+      <form className="mm-cat-add" onSubmit={add}>
+        <Field label="New category" type="text" maxLength={CATEGORY_LABEL_MAX} placeholder="e.g. Rice bowls" value={newName} onChange={(event) => setNewName(event.target.value)} />
+        <button className="btn full" type="submit" disabled={busy}>Add category</button>
+      </form>
+    </Modal>
+  )
+}
+
+function AddDishModal({ categories, adding, onClose, onAdd }) {
   const [name, setName] = useState('')
-  const [category, setCategory] = useState('meats')
+  const [category, setCategory] = useState(categories[0]?.key ?? '')
   const [error, setError] = useState('')
 
   async function submit(event) {
@@ -36,7 +169,7 @@ function AddDishModal({ adding, onClose, onAdd }) {
     <Modal title="Add dish" onClose={onClose}>
       <form onSubmit={submit}>
         <Field label="Dish name" type="text" maxLength={DISH_NAME_MAX} required autoFocus value={name} onChange={(event) => setName(event.target.value)} />
-        <div className="field"><span>Category</span><Segmented label="Category" items={CATEGORIES} value={category} onChange={setCategory} /></div>
+        <div className="field"><span>Category</span><Segmented label="Category" items={categories} value={category} onChange={setCategory} /></div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn full" type="submit" disabled={adding}>{adding ? 'Adding…' : 'Add dish'}</button>
       </form>
@@ -49,6 +182,8 @@ export default function MenuManagement() {
   const canEdit = ADMIN_ROLES.includes(profile.role) // staff only get the availability switches
 
   const [items, setItems] = useState(null)
+  const [categories, setCategories] = useState(null) // [{ key, label }] in menu order
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [error, setError] = useState('') // problems loading the list
   const [actionError, setActionError] = useState('') // problems with a button press; a reload must not clear it
   const [live, setLive] = useState(false)
@@ -60,17 +195,25 @@ export default function MenuManagement() {
 
   const load = useCallback(
     () =>
-      supabase
-        .from('menu_items')
-        .select('item_id, item_name, category, is_available')
-        .order('item_name')
-        .then(({ data, error }) => {
-          if (error) setError(error.message)
-          else {
-            setItems(data)
-            setError('')
-          }
-        }),
+      Promise.all([
+        supabase
+          .from('menu_items')
+          .select('item_id, item_name, category, is_available')
+          .order('item_name'),
+        supabase
+          .from('menu_categories')
+          .select('category_key, label')
+          .order('sort_order')
+          .order('label'),
+      ]).then(([dishes, groups]) => {
+        const failed = dishes.error || groups.error
+        if (failed) setError(failed.message)
+        else {
+          setCategories(groups.data.map((c) => ({ key: c.category_key, label: c.label })))
+          setItems(dishes.data)
+          setError('')
+        }
+      }),
     []
   )
 
@@ -80,6 +223,7 @@ export default function MenuManagement() {
     const channel = supabase
       .channel(`menu-items-${++channelSeq}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_items' }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_categories' }, load)
       .subscribe((status) => setLive(status === 'SUBSCRIBED'))
     const poll = setInterval(load, SAFETY_POLL_MS)
     return () => {
@@ -172,6 +316,8 @@ export default function MenuManagement() {
   }
 
   const all = items || []
+  const dishCounts = {}
+  for (const item of all) dishCounts[item.category] = (dishCounts[item.category] || 0) + 1
   // While searching, only dishes whose name matches are listed and empty categories are hidden.
   const query = search.trim().toLowerCase()
   const matches = (item) => !query || item.item_name.toLowerCase().includes(query)
@@ -182,10 +328,16 @@ export default function MenuManagement() {
       <PageToolbar
         title="Menu"
         live={live}
-        action={canEdit && <button className="btn" type="button" onClick={() => { setActionError(''); setAddOpen(true) }}>Add dish</button>}
+        action={canEdit && categories && (
+          <>
+            <button className="btn secondary" type="button" onClick={() => { setActionError(''); setCategoriesOpen(true) }}>Categories</button>
+            <button className="btn" type="button" onClick={() => { setActionError(''); setAddOpen(true) }}>Add dish</button>
+          </>
+        )}
       />
 
-      {addOpen && <AddDishModal adding={adding} onClose={() => setAddOpen(false)} onAdd={addDish} />}
+      {addOpen && <AddDishModal categories={categories} adding={adding} onClose={() => setAddOpen(false)} onAdd={addDish} />}
+      {categoriesOpen && <CategoriesModal categories={categories} dishCounts={dishCounts} onClose={() => setCategoriesOpen(false)} onChanged={load} />}
       {(actionError || error) && <Notice tone="warn" action={!items ? <button className="btn secondary small" type="button" onClick={load}>Try again</button> : undefined}>{actionError || error}</Notice>}
       {items === null && !error && <Skeleton label="Loading dishes" variant="rows" count={8} />}
 
@@ -203,7 +355,7 @@ export default function MenuManagement() {
       {nothingMatches && <EmptyState>No dish matches your search. Check the spelling and try again.</EmptyState>}
 
       {items &&
-        CATEGORIES.map((c) => {
+        categories.map((c) => {
           const list = all.filter((i) => i.category === c.key && matches(i))
           if (query && list.length === 0) return null
           const unavailable = list.filter((i) => !i.is_available).length
@@ -224,7 +376,7 @@ export default function MenuManagement() {
                       {editing ? (
                         <div className="mm-edit">
                           <input className="mm-edit-input" type="text" maxLength={DISH_NAME_MAX} aria-label="Dish name" value={edit.name} onChange={(event) => setEdit({ ...edit, name: event.target.value })} />
-                          <Segmented label="Category" items={CATEGORIES} value={edit.category} onChange={(category) => setEdit({ ...edit, category })} />
+                          <Segmented label="Category" items={categories} value={edit.category} onChange={(category) => setEdit({ ...edit, category })} />
                           <div className="mm-actions">
                             <button className="btn small" type="button" disabled={busy} onClick={saveEdit}>Save</button>
                             <button className="btn small secondary" type="button" disabled={busy} onClick={() => setEdit(null)}>Cancel</button>

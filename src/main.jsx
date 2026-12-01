@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { RouterProvider, createBrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource-variable/figtree'
 import './styles/fonts.css'
@@ -39,6 +39,21 @@ import './styles/ticket-customer.css'
 import './styles/ticket-staff.css'
 import './styles/motion.css'
 
+// A data router, so a page can hold back navigation while it has unsaved changes (useBlocker,
+// see Settings). The one catch-all route renders App, whose <Routes> still list every page.
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
+      <AuthProvider>
+        <App />
+        <DialogHost />
+        <Toaster />
+      </AuthProvider>
+    ),
+  },
+])
+
 // On an address that is neither the guest nor the staff address, show the retired-address page
 // alone: no router, no sign-in, no database calls.
 createRoot(document.getElementById('root')).render(
@@ -48,13 +63,7 @@ createRoot(document.getElementById('root')).render(
     ) : (
       <ErrorBoundary>
         <NeedsConfig>
-          <BrowserRouter>
-            <AuthProvider>
-              <App />
-              <DialogHost />
-              <Toaster />
-            </AuthProvider>
-          </BrowserRouter>
+          <RouterProvider router={router} />
         </NeedsConfig>
       </ErrorBoundary>
     )}

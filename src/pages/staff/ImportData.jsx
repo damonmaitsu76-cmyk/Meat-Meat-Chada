@@ -94,7 +94,15 @@ export default function ImportData() {
       if (loadError) throw new Error(loadError.message)
       const existingKeys = new Set(existing.map((r) => existingKey(typeKey, r)))
 
-      const { records, skipped, failed } = planImport(typeKey, parsed.data, existingKeys)
+      // dishes name one of the menu's categories (managers add and rename them on the Menu screen)
+      let categories = []
+      if (typeKey === 'menu') {
+        const { data, error: categoryError } = await supabase.from('menu_categories').select('category_key, label').order('sort_order')
+        if (categoryError) throw new Error(categoryError.message)
+        categories = data.map((c) => ({ key: c.category_key, label: c.label }))
+      }
+
+      const { records, skipped, failed } = planImport(typeKey, parsed.data, existingKeys, categories)
 
       // one insert for all good rows: either all of them are saved or none
       if (records.length > 0) {
@@ -166,7 +174,7 @@ export default function ImportData() {
         </div>
 
         <p className="imp-help">{typeKey === 'menu'
-          ? 'Use a spreadsheet saved as CSV, one dish per row. Columns: Dish name, Category (meats, sides, drinks, or add-on), and Available (yes or no; leave blank for yes).'
+          ? 'Use a spreadsheet saved as CSV, one dish per row. Columns: Dish name, Category (the name of a menu category, like Meats or Sides), and Available (yes or no; leave blank for yes).'
           : 'Use a spreadsheet saved as CSV, one table per row. Columns: Table number, Seats, and Active (yes or no; leave blank for yes).'}</p>
 
         <div className="field">

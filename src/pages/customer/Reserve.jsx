@@ -12,6 +12,8 @@ import { MAX_DAYS_AHEAD, MAX_TABLE_SEATS } from '../../lib/rules.js'
 import { PRICE_PER_PERSON, peso } from '../../lib/price.js'
 import { RESERVATION_LABEL, isOpenReservation } from '../../lib/vocab.js'
 import { showTransition } from '../../lib/viewTransition.js'
+import { playCue } from '../../lib/cues.js'
+import useCueUnlock from '../../lib/useCueUnlock.js'
 import DayStrip from './DayStrip.jsx'
 import Slip from './Slip.jsx'
 import TimeBoard from './TimeBoard.jsx'
@@ -122,6 +124,7 @@ function ReservationForm({ onCreated }) {
       setTick((value) => value + 1)
       return
     }
+    playCue('sent')
     onCreated({ code: data.reservation_code, last4: phone.slice(-4) })
   }
 
@@ -293,10 +296,17 @@ function StatusCard({ code, last4, onReset }) {
   const [state, setState] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const lastStatus = useRef(null)
   const load = useCallback(async () => {
     const { data, error: loadError } = await supabase.rpc('get_reservation', { p_code: code, p_phone_last4: last4 })
     if (loadError) setError(friendlyError(loadError))
-    else { setState({ code, data }); setError('') }
+    else {
+      // Approved while the guest is watching: the "approved" chime.
+      if (lastStatus.current === 'pending' && data?.status === 'approved') playCue('approved')
+      lastStatus.current = data?.status ?? null
+      setState({ code, data })
+      setError('')
+    }
   }, [code, last4])
 
   useEffect(() => {
@@ -357,6 +367,7 @@ function StatusCard({ code, last4, onReset }) {
 }
 
 export default function Reserve() {
+  useCueUnlock()
   const { hash } = useLocation()
   const [saved, setSaved] = useState(readStored)
   // The form and the ticket swap places with a short cross-fade.

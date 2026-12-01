@@ -20,7 +20,9 @@ export const PASSWORD_MAX = 72
 // The most guests one table seats (and so the biggest online booking).
 export const MAX_TABLE_SEATS = 10
 
-export const MENU_CATEGORIES = ['meats', 'sides', 'drinks', 'add-on']
+// Menu categories are rows in menu_categories (managers add and rename them); only the length
+// of a category's name is a rule.
+export const CATEGORY_LABEL_MAX = 30
 export const DISH_NAME_MAX = 80
 export const GUEST_NAME_MAX = 80
 

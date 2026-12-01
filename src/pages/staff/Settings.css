@@ -10,6 +10,11 @@
 .set-switch { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px dashed var(--line); }
 .set-switch-text { display: grid; gap: var(--s1); }
 .set-switch .switch { margin-top: var(--s1); }
+/* Phones turned away from the dashboard, under the switch they belong with. */
+.set-blocked { display: grid; gap: var(--s1); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px dashed var(--line); }
+.set-blocked-list { display: grid; gap: var(--s2); margin: var(--s1) 0 0; padding: 0; list-style: none; }
+.set-blocked-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.set-blocked-list li > span { display: grid; gap: var(--s1); }
 
 @media (min-width: 720px) {
   .set-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }

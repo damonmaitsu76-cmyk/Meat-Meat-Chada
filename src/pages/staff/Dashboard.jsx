@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../supabaseClient.js'
+import { confirmDialog } from '../../components/dialogs.js'
 import Modal from '../../components/Modal.jsx'
 import { toast } from '../../components/toast.js'
 import { Disclosure, Notice, PageToolbar, Skeleton } from '../../components/ui.jsx'
 import { fmtTime, manilaDate } from '../../lib/dates.js'
-import { DEFAULT_SLOT_MINUTES, minutesOver, minutesSince, plural } from '../../lib/floor.js'
+import { DEFAULT_SLOT_MINUTES, agoText, minutesOver, minutesSince, plural } from '../../lib/floor.js'
 import { displayName, formatDuration, guestName } from '../../lib/format.js'
 import useDismissed, { noShowKey } from '../../lib/useDismissed.js'
 import { REQUEST_OPEN, WALK_IN_LABEL } from '../../lib/vocab.js'
@@ -14,6 +15,7 @@ import FloorMap from './FloorMap.jsx'
 
 const NOTICE_HOURS = 2 // how long a released no-show stays in the notice box
 const SAFETY_POLL_MS = 30000 // in case the live connection silently drops
+const PRESENCE_POLL_MS = 10000 // the guest menu reports every 20 s; a minute without a report means gone
 const WATCHED_TABLES = ['restaurant_tables', 'dining_sessions', 'reservations', 'refill_requests']
 
 let channelSeq = 0
@@ -25,7 +27,7 @@ function sinceText(iso, now) {
 /* ------------------------------------------------------------------ */
 /* Panel that opens when a table is clicked                            */
 /* ------------------------------------------------------------------ */
-function TablePanel({ table, session, bookings, slotMinutes, autoReleaseMinutes, now, onClose, onDone }) {
+function TablePanel({ table, session, bookings, presence, slotMinutes, autoReleaseMinutes, now, onClose, onDone }) {
   const [name, setName] = useState('')
   const [party, setParty] = useState('2')
   const [busy, setBusy] = useState(false)
@@ -68,6 +70,43 @@ function TablePanel({ table, session, bookings, slotMinutes, autoReleaseMinutes,
           p_table_id: table.table_id,
         }),
       () => `${guest || WALK_IN_LABEL} seated at Table ${table.table_number}.`
+    )
+  }
+
+  // "Nobody's here": the phones at this table's menu are blocked for 3 hours, with Undo.
+  async function rejectPresence() {
+    const ok = await confirmDialog({
+      title: `Nobody at Table ${table.table_number}?`,
+      message: 'The phones that have this table\'s menu open are blocked for 3 hours. Until then they cannot open any table\'s menu.',
+      confirmLabel: 'Block for 3 hours',
+      cancelLabel: 'Back',
+      danger: true,
+    })
+    if (!ok) return
+    setBusy(true)
+    setError('')
+    const { data, error } = await supabase.rpc('reject_presence', { p_table_id: table.table_id })
+    setBusy(false)
+    if (error) {
+      setError(error.message)
+      return
+    }
+    const ids = data?.block_ids || []
+    onDone(
+      ids.length > 0
+        ? `Blocked ${plural(ids.length, 'phone', 'phones')} at Table ${table.table_number} for 3 hours.`
+        : `Table ${table.table_number} cleared. The phone had already left.`,
+      ids.length > 0
+        ? {
+            action: {
+              label: 'Undo',
+              onClick: () =>
+                supabase.rpc('unblock_devices', { p_block_ids: ids }).then(({ error: undoError }) =>
+                  toast(undoError ? undoError.message : `Unblocked. Table ${table.table_number} can open its menu again.`, { tone: undoError ? 'warn' : 'ok' })
+                ),
+            },
+          }
+        : undefined
     )
   }
 
@@ -149,6 +188,21 @@ function TablePanel({ table, session, bookings, slotMinutes, autoReleaseMinutes,
             }
           >
             End session
+          </button>
+        </section>
+      )}
+
+      {presence && !session && (
+        <section className="panel-section">
+          <h3>At the menu now</h3>
+          <p className="panel-session-summary">
+            <strong>
+              {presence.devices === 1 ? 'Someone has' : `${plural(presence.devices, 'phone', 'phones')} have`} this table&apos;s menu open
+            </strong>
+            <span className="dim">Opened {agoText(minutesSince(presence.since, now))}. Seat them below, or block the phone if nobody is at the table.</span>
+          </p>
+          <button className="btn secondary full" type="button" disabled={busy} onClick={rejectPresence}>
+            Nobody&apos;s here
           </button>
         </section>
       )}
@@ -242,6 +296,7 @@ export default function Dashboard() {
   const [selectedId, setSelectedId] = useState(null)
   const [live, setLive] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  const [presence, setPresence] = useState([]) // [{ table_id, devices, since }]: someone at an unseated table's menu
   const reloadTimer = useRef(null)
   const navigate = useNavigate()
   const [dismissed, dismiss] = useDismissed()
@@ -272,7 +327,7 @@ export default function Dashboard() {
         .from('refill_requests')
         .select('request_id, table_id, status, created_at')
         .in('status', REQUEST_OPEN),
-      supabase.from('settings').select('setting_key, setting_value').in('setting_key', ['slot_length_minutes', 'auto_release_minutes']),
+      supabase.from('settings').select('setting_key, setting_value').in('setting_key', ['slot_length_minutes', 'auto_release_minutes', 'orders_need_seated_table']),
     ])
     const failed = [t, s, r, q].find((x) => x.error)
     if (failed) {
@@ -283,7 +338,8 @@ export default function Dashboard() {
     const setting = (key) => Number(settings.data?.find((row) => row.setting_key === key)?.setting_value)
     const slotMinutes = setting('slot_length_minutes') > 0 ? setting('slot_length_minutes') : DEFAULT_SLOT_MINUTES
     const autoReleaseMinutes = setting('auto_release_minutes') > 0 ? setting('auto_release_minutes') : 0
-    setData({ tables: t.data, sessions: s.data, reservations: r.data, requests: q.data, slotMinutes, autoReleaseMinutes })
+    const seatFirst = settings.data?.find((row) => row.setting_key === 'orders_need_seated_table')?.setting_value === 'on'
+    setData({ tables: t.data, sessions: s.data, reservations: r.data, requests: q.data, slotMinutes, autoReleaseMinutes, seatFirst })
     setError('')
   }, [])
 
@@ -309,6 +365,23 @@ export default function Dashboard() {
     }
   }, [load, reloadSoon])
 
+  // Who has an unseated table's menu open. Polled on its own: guests report in every 20 seconds,
+  // and reloading the whole floor that often is not needed. A failure just shows nobody.
+  const loadPresence = useCallback(() => {
+    supabase.rpc('get_table_presence').then(({ data, error }) => {
+      if (!error) setPresence(data || [])
+    })
+  }, [])
+
+  useEffect(() => {
+    const first = setTimeout(loadPresence, 0)
+    const timer = setInterval(() => { if (!document.hidden) loadPresence() }, PRESENCE_POLL_MS)
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, [loadPresence])
+
   // Re-draw "seated 20 min ago" and the notice box every 30 seconds.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000)
@@ -317,10 +390,11 @@ export default function Dashboard() {
 
   const closePanel = useCallback(() => setSelectedId(null), [])
 
-  function onDone(message) {
-    toast(message)
+  function onDone(message, options) {
+    toast(message, options)
     setSelectedId(null)
     load()
+    loadPresence()
   }
 
   const tables = data?.tables || []
@@ -336,6 +410,15 @@ export default function Dashboard() {
 
   const sessionByTable = {}
   for (const s of sessions) sessionByTable[s.table_id] = s
+
+  // Only tables nobody is seated at: a seated party is expected to have the menu open.
+  const presenceByTable = {}
+  for (const p of presence) {
+    if (tablesById[p.table_id] && !sessionByTable[p.table_id]) presenceByTable[p.table_id] = p
+  }
+  const presentTables = Object.values(presenceByTable)
+    .sort((a, b) => a.since.localeCompare(b.since))
+    .map((p) => ({ ...p, table: tablesById[p.table_id] }))
 
   const requestCountByTable = {}
   for (const r of requests) requestCountByTable[r.table_id] = (requestCountByTable[r.table_id] || 0) + 1
@@ -380,10 +463,19 @@ export default function Dashboard() {
             <AttentionList
               requests={requests}
               pendingReservations={pendingReservations}
+              presentTables={presentTables}
               tablesById={tablesById}
               today={today}
               now={now}
+              onSelectTable={setSelectedId}
             />
+
+            {data.seatFirst && (
+              <Notice>
+                <strong>Only seated tables can order</strong>
+                <p>Seat walk-ins here before they order. A table lights up while someone has its menu open.</p>
+              </Notice>
+            )}
 
             {noShows.length > 0 && (
               <Notice tone="warn" onDismiss={() => dismiss(noShows.map(noShowKey))}>
@@ -407,6 +499,7 @@ export default function Dashboard() {
               sessionByTable={sessionByTable}
               bookingsByTable={bookingsByTable}
               requestCountByTable={requestCountByTable}
+              presenceByTable={presenceByTable}
               slotMinutes={slotMinutes}
               now={now}
               onSelect={selectTable}
@@ -421,6 +514,7 @@ export default function Dashboard() {
           table={selected}
           session={sessionByTable[selected.table_id]}
           bookings={bookingsByTable[selected.table_id] || []}
+          presence={presenceByTable[selected.table_id]}
           slotMinutes={slotMinutes}
           autoReleaseMinutes={autoReleaseMinutes}
           now={now}

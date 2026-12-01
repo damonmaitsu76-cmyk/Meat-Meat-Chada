@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useBlocker } from 'react-router-dom'
 import { supabase } from '../../supabaseClient.js'
+import { confirmDialog } from '../../components/dialogs.js'
 import { toast } from '../../components/toast.js'
 import { Notice, PageToolbar, Skeleton, Switch } from '../../components/ui.jsx'
 import { facebookHref } from '../../lib/publicInfo.js'
+import { plural } from '../../lib/floor.js'
 
 const KEYS = [
   'arrival_grace_minutes', 'slot_length_minutes', 'auto_release_minutes', 'orders_need_seated_table',
@@ -81,6 +84,70 @@ function validate(d) {
   return ''
 }
 
+const untilTime = (iso) => new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
+
+// Phones staff turned away with "Nobody's here" on the dashboard. Each stays blocked for 3 hours;
+// a manager can let one back in early. Saved at once, apart from the form's Save button.
+function BlockedPhones() {
+  const [phones, setPhones] = useState(null)
+  const [error, setError] = useState('')
+  const [busyId, setBusyId] = useState(null)
+
+  const load = useCallback(
+    () =>
+      supabase.rpc('get_blocked_devices').then(({ data, error }) => {
+        if (error) setError(error.message)
+        else {
+          setPhones(data)
+          setError('')
+        }
+      }),
+    []
+  )
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function unblock(phone) {
+    setBusyId(phone.block_id)
+    const { error } = await supabase.rpc('unblock_devices', { p_block_ids: [phone.block_id] })
+    setBusyId(null)
+    if (error) {
+      setError(error.message)
+      return
+    }
+    toast(phone.table_number ? `Unblocked the phone turned away at Table ${phone.table_number}.` : 'Unblocked the phone.')
+    load()
+  }
+
+  return (
+    <div className="set-blocked">
+      <strong>Blocked phones</strong>
+      {error && <p className="error" role="alert">{error}</p>}
+      {phones?.length === 0 && <small className="field-hint">None. A phone is blocked for 3 hours when staff press Nobody&apos;s here on the dashboard.</small>}
+      {phones?.length > 0 && (
+        <>
+          <small className="field-hint">{plural(phones.length, 'phone', 'phones')} cannot open the menu right now.</small>
+          <ul className="set-blocked-list">
+            {phones.map((phone) => (
+              <li key={phone.block_id}>
+                <span>
+                  {phone.table_number ? `Turned away at Table ${phone.table_number}` : 'Turned away'}
+                  <small className="field-hint">Blocked until {untilTime(phone.blocked_until)}</small>
+                </span>
+                <button className="btn secondary small" type="button" disabled={busyId === phone.block_id} onClick={() => unblock(phone)}>
+                  Unblock
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function Settings() {
   const [saved, setSaved] = useState(null) // what the database holds
   const [draft, setDraft] = useState(null) // what the form shows
@@ -116,7 +183,39 @@ export default function Settings() {
     load()
   }, [load])
 
-  const dirty = saved && draft && JSON.stringify(clean(draft)) !== JSON.stringify(saved)
+  const dirty = Boolean(saved && draft && JSON.stringify(clean(draft)) !== JSON.stringify(saved))
+
+  // Unsaved changes: ask before another page opens (menu, links, the Back button)...
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname)
+  const asking = useRef(false) // one question per blocked step, however often the page re-draws
+  useEffect(() => {
+    if (blocker.state !== 'blocked' || asking.current) return
+    asking.current = true
+    confirmDialog({
+      title: 'Leave without saving?',
+      message: 'Your changes on this page are not saved yet. Leaving throws them away.',
+      confirmLabel: 'Leave without saving',
+      cancelLabel: 'Stay',
+      danger: true,
+    }).then((leave) => {
+      asking.current = false
+      if (leave) blocker.proceed()
+      else blocker.reset()
+    })
+  }, [blocker])
+
+  // ...and the browser asks too before the tab is closed or reloaded.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  // A failed save shows its message at the top of the page, so bring it into view.
+  useEffect(() => {
+    if (actionError) window.scrollTo({ top: 0 })
+  }, [actionError])
 
   function change(key, value) {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -223,6 +322,7 @@ export default function Settings() {
                 onChange={() => change('orders_need_seated_table', draft.orders_need_seated_table === 'on' ? 'off' : 'on')}
               />
             </div>
+            <BlockedPhones />
           </section>
 
           <section className="set-card set-hours">

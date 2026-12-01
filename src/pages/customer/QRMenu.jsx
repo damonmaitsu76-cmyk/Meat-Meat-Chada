@@ -6,14 +6,20 @@ import { EmptyState, Notice, Skeleton, StatusChip, Stepper } from '../../compone
 import { supabase } from '../../supabaseClient.js'
 import { friendlyError } from '../../lib/errors.js'
 import { ghostOnLeave } from '../../lib/exitGhost.js'
-import { newToken } from '../../lib/token.js'
+import { getDeviceId, newToken } from '../../lib/token.js'
+import { playCue } from '../../lib/cues.js'
+import useCueUnlock from '../../lib/useCueUnlock.js'
 import { groupByCategory, orderAgain } from '../../lib/tray.js'
 import { PRICE_PER_PERSON, peso } from '../../lib/price.js'
-import { CATEGORY_OPTIONS, REQUEST_LABEL, REQUEST_STEPS } from '../../lib/vocab.js'
+import { REQUEST_LABEL, REQUEST_STEPS } from '../../lib/vocab.js'
 
-const CATEGORIES = CATEGORY_OPTIONS
 const MAX_QTY = 20
 const SEAT_FIRST = 'Ordering opens once staff seat your table. Please ask a staff member.'
+// On the menu itself the guest also learns that staff can see them waiting.
+const SEAT_FIRST_SEEN = 'Ordering opens once staff seat your table. Staff can see that you have the menu open, so someone will come over.'
+const BLOCKED = 'This menu is closed on this phone for now. Please ask a staff member for help.'
+const PRESENCE_MS = 20000 // the dashboard treats a phone as gone after a minute without a report
+const READY_POLL_MS = 8000 // away from the Status screen, how often to look for a ready order
 const MAX_LINES = 100 // different dishes in one request; the database allows the same
 const POLL_MS = 4000
 const MENU_POLL_MS = 10000
@@ -23,8 +29,11 @@ function formatTime(iso) {
   return new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
 }
 
-function MenuView({ items, tray, onAdd, onChangeQty, tableNumber }) {
-  const [category, setCategory] = useState('meats')
+function MenuView({ categories, items, tray, onAdd, onChangeQty, tableNumber }) {
+  // Guests see only the categories that have dishes, in the manager's order.
+  const shown = categories.filter((c) => items.some((item) => item.category === c.key))
+  const [picked, setPicked] = useState(null)
+  const category = shown.some((c) => c.key === picked) ? picked : shown[0]?.key
   const visible = items.filter((item) => item.category === category)
 
   return (
@@ -34,13 +43,13 @@ function MenuView({ items, tray, onAdd, onChangeQty, tableNumber }) {
       <div className="tabs menu-tabs" role="tablist" aria-label="Menu categories" onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
         event.preventDefault()
-        const currentIndex = CATEGORIES.findIndex((item) => item.key === category)
-        const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? CATEGORIES.length - 1 : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + CATEGORIES.length) % CATEGORIES.length
-        const next = CATEGORIES[nextIndex]
-        setCategory(next.key)
+        const currentIndex = shown.findIndex((item) => item.key === category)
+        const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? shown.length - 1 : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + shown.length) % shown.length
+        const next = shown[nextIndex]
+        setPicked(next.key)
         event.currentTarget.querySelectorAll('[role="tab"]')[nextIndex]?.focus()
       }}>
-        {CATEGORIES.map((item) => (
+        {shown.map((item) => (
           <button
             key={item.key}
             type="button"
@@ -50,7 +59,7 @@ function MenuView({ items, tray, onAdd, onChangeQty, tableNumber }) {
             id={`menu-category-${item.key}`}
             tabIndex={category === item.key ? 0 : -1}
             className={`tab ${category === item.key ? 'active' : ''}`}
-            onClick={() => setCategory(item.key)}
+            onClick={() => setPicked(item.key)}
           >
             {item.label}
           </button>
@@ -88,14 +97,14 @@ function MenuView({ items, tray, onAdd, onChangeQty, tableNumber }) {
   )
 }
 
-function TrayView({ itemsById, tray, note, setNote, notice, onChangeQty, onClear, onSend, sending, error, onBrowse, canOrder }) {
+function TrayView({ categories, itemsById, tray, note, setNote, notice, onChangeQty, onClear, onSend, sending, error, onBrowse, canOrder }) {
   const lines = Object.entries(tray)
     .map(([id, quantity]) => ({ id: Number(id), quantity, item: itemsById[id] }))
     .filter((line) => line.item)
   const hasUnavailable = lines.some((line) => !line.item.is_available)
   const tooMany = lines.length > MAX_LINES
   const itemCount = lines.reduce((total, line) => total + line.quantity, 0)
-  const groups = groupByCategory(lines, CATEGORIES)
+  const groups = groupByCategory(lines, categories)
   const skippedNotice = notice ? <Notice tone="warn">{notice}</Notice> : null
 
   if (lines.length === 0) {
@@ -161,7 +170,7 @@ function TrayView({ itemsById, tray, note, setNote, notice, onChangeQty, onClear
   )
 }
 
-function StatusView({ qrToken, onOrderAgain }) {
+function StatusView({ qrToken, onOrderAgain, onRequests }) {
   const [requests, setRequests] = useState(null)
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -176,6 +185,7 @@ function StatusView({ qrToken, onOrderAgain }) {
       else {
         setRequests(data)
         setError('')
+        onRequests(data)
       }
     }
     safeLoad()
@@ -184,7 +194,7 @@ function StatusView({ qrToken, onOrderAgain }) {
       cancelled = true
       clearInterval(timer)
     }
-  }, [qrToken, refresh])
+  }, [qrToken, refresh, onRequests])
 
   return (
     <>
@@ -237,16 +247,37 @@ export default function QRMenu() {
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
   const [trayNotice, setTrayNotice] = useState('')
+  const [blocked, setBlocked] = useState(false) // staff said nobody was at this table
+  const [watching, setWatching] = useState(false) // a request of this table is still on its way
+  useCueUnlock()
+
+  // Each request's last known status. An order that turns Ready plays the "ready" chime, once.
+  // A request seen for the first time as Ready stays quiet: it may be an old one.
+  const seenStatus = useRef(new Map())
+  const noteRequests = useCallback((list) => {
+    let ready = false
+    for (const request of list || []) {
+      const before = seenStatus.current.get(request.request_number)
+      if (before && before !== 'ready' && request.status === 'ready') ready = true
+      seenStatus.current.set(request.request_number, request.status)
+    }
+    if (ready) playCue('ready')
+    setWatching((list || []).some((request) => request.status === 'sent' || request.status === 'accepted'))
+  }, [])
   // One token per tray. If the reply to "Send request" is lost and the guest taps again, the
   // database sees the same token and returns the first request instead of making a second one.
   // Changing the tray or the note starts a new token, because that is a different request.
   const attemptRef = useRef(null)
 
+  const canOrderRef = useRef(null)
   const loadMenu = useCallback(() => {
     if (!validToken) return Promise.resolve()
     return supabase.rpc('get_menu', { p_qr_token: qrToken }).then(({ data, error }) => {
       if (error) setFetchError(friendlyError(error))
       else {
+        // Staff just seated the table: ordering opens, with the "seated" chime.
+        if (canOrderRef.current === false && data.can_order === true) playCue('seated')
+        canOrderRef.current = data.can_order
         setMenu(data)
         setFetchError('')
       }
@@ -264,6 +295,40 @@ export default function QRMenu() {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [view, loadMenu])
+
+  // Tell the dashboard someone has this table's menu open, every 20 seconds while it is on screen.
+  // The answer also says whether staff blocked this phone.
+  useEffect(() => {
+    if (!validToken) return
+    let cancelled = false
+    const report = () => {
+      if (document.hidden) return
+      supabase.rpc('report_presence', { p_qr_token: qrToken, p_device_id: getDeviceId() }).then(({ data, error }) => {
+        if (!cancelled && !error) setBlocked(Boolean(data?.blocked))
+      })
+    }
+    report()
+    const timer = setInterval(report, PRESENCE_MS)
+    document.addEventListener('visibilitychange', report)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', report)
+    }
+  }, [qrToken, validToken])
+
+  // Away from the Status screen, keep an eye on requests still on their way, so the "ready"
+  // chime plays wherever the guest is. The Status screen does its own, quicker checks.
+  useEffect(() => {
+    if (!watching || view === 'status' || !validToken) return
+    const timer = setInterval(() => {
+      if (document.hidden) return
+      supabase.rpc('get_table_requests', { p_qr_token: qrToken }).then(({ data, error }) => {
+        if (!error) noteRequests(data)
+      })
+    }, READY_POLL_MS)
+    return () => clearInterval(timer)
+  }, [watching, view, validToken, qrToken, noteRequests])
 
   const itemsById = useMemo(() => {
     const map = {}
@@ -356,6 +421,8 @@ export default function QRMenu() {
     attemptRef.current = null
     setTray({})
     setNote('')
+    playCue('sent')
+    setWatching(true)
     toast(`Request ${data.request_number} sent. Follow it here.`)
     setView('status')
   }
@@ -363,6 +430,15 @@ export default function QRMenu() {
   function go(next) {
     if (next !== 'tray') setTrayNotice('')
     setView(next)
+  }
+
+  if (blocked) {
+    return (
+      <main className="center-screen">
+        <h1>Menu unavailable</h1>
+        <p>{BLOCKED}</p>
+      </main>
+    )
   }
 
   if (!menu) {
@@ -388,10 +464,10 @@ export default function QRMenu() {
       {/* The status view has no paper sheet: its tickets sit on the red, like a reservation's. */}
       <main className={`content ${view === 'tray' ? 'tray-content' : ''} ${view === 'status' ? 'content-ground' : ''}`.replace(/\s+/g, ' ').trim()}>
         {fetchError && <Notice tone="warn" action={<button type="button" className="btn secondary small" onClick={loadMenu}>Refresh menu</button>}>{fetchError}</Notice>}
-        {view === 'menu' && menu.can_order === false && <Notice tone="warn">{SEAT_FIRST}</Notice>}
-        {view === 'menu' && <MenuView items={menu.items} tray={tray} onAdd={addItem} onChangeQty={changeQty} tableNumber={menu.table_number} />}
-        {view === 'tray' && <TrayView itemsById={itemsById} tray={tray} note={note} setNote={changeNote} notice={trayNotice} onChangeQty={changeQty} onClear={clearTray} onSend={sendRequest} sending={sending} error={sendError} onBrowse={() => go('menu')} canOrder={menu.can_order !== false} />}
-        {view === 'status' && <StatusView qrToken={qrToken} onOrderAgain={reorder} />}
+        {view === 'menu' && menu.can_order === false && <Notice tone="warn">{SEAT_FIRST_SEEN}</Notice>}
+        {view === 'menu' && <MenuView categories={menu.categories || []} items={menu.items} tray={tray} onAdd={addItem} onChangeQty={changeQty} tableNumber={menu.table_number} />}
+        {view === 'tray' && <TrayView categories={menu.categories || []} itemsById={itemsById} tray={tray} note={note} setNote={changeNote} notice={trayNotice} onChangeQty={changeQty} onClear={clearTray} onSend={sendRequest} sending={sending} error={sendError} onBrowse={() => go('menu')} canOrder={menu.can_order !== false} />}
+        {view === 'status' && <StatusView qrToken={qrToken} onOrderAgain={reorder} onRequests={noteRequests} />}
       </main>
       {view === 'menu' && trayCount > 0 && (
         <div className="menu-review" ref={ghostOnLeave}>

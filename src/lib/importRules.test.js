@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { planImport } from './importRules.js'
 
+// The menu's categories as the Import screen loads them from menu_categories.
+const CATEGORIES = [
+  { key: 'meats', label: 'Meats' },
+  { key: 'sides', label: 'Sides' },
+  { key: 'drinks', label: 'Drinks' },
+  { key: 'add-on', label: 'Add-ons' },
+  { key: 'rice-bowls', label: 'Rice Bowls' },
+]
+
 describe('planImport', () => {
   it('fails a row with a blank dish name', () => {
-    const result = planImport('menu', [{ item_name: ' ', category: 'meats' }], new Set())
+    const result = planImport('menu', [{ item_name: ' ', category: 'meats' }], new Set(), CATEGORIES)
 
     expect(result.records).toEqual([])
     expect(result.skipped).toEqual([])
@@ -15,7 +24,7 @@ describe('planImport', () => {
     const result = planImport(
       'menu',
       [{ item_name: 'Pork Belly', category: 'dessert' }],
-      new Set()
+      new Set(), CATEGORIES
     )
 
     expect(result.records).toEqual([])
@@ -23,7 +32,7 @@ describe('planImport', () => {
     expect(result.failed).toHaveLength(1)
     expect(result.failed[0]).toMatchObject({
       row: 1,
-      reason: 'The category must be meats, sides, drinks, or add-on.',
+      reason: "The category must be one of the menu's categories: Meats, Sides, Drinks, Add-ons, Rice Bowls.",
     })
   })
 
@@ -31,13 +40,27 @@ describe('planImport', () => {
     const result = planImport(
       'menu',
       [{ item_name: ' Cheese  Ramyun ', category: 'Add-On' }],
-      new Set()
+      new Set(), CATEGORIES
     )
 
     expect(result.failed).toEqual([])
     expect(result.records).toEqual([
       { item_name: 'Cheese Ramyun', category: 'add-on', is_available: true },
     ])
+  })
+
+  it('accepts a category by its label, in any capitals', () => {
+    const result = planImport(
+      'menu',
+      [
+        { item_name: 'Bibimbap', category: 'rice  bowls' },
+        { item_name: 'Iced Tea', category: 'DRINKS' },
+      ],
+      new Set(), CATEGORIES
+    )
+
+    expect(result.failed).toEqual([])
+    expect(result.records.map((r) => r.category)).toEqual(['rice-bowls', 'drinks'])
   })
 
   it('skips a duplicate row inside the file', () => {
@@ -47,7 +70,7 @@ describe('planImport', () => {
         { item_name: 'Pork Belly', category: 'meats' },
         { item_name: ' pork  belly ', category: 'MEATS' },
       ],
-      new Set()
+      new Set(), CATEGORIES
     )
 
     expect(result.records).toEqual([
@@ -65,7 +88,7 @@ describe('planImport', () => {
     const result = planImport(
       'menu',
       [{ item_name: 'Pork Belly', category: 'meats' }],
-      new Set(['pork belly|meats'])
+      new Set(['pork belly|meats']), CATEGORIES
     )
 
     expect(result.records).toEqual([])
@@ -81,7 +104,7 @@ describe('planImport', () => {
     const result = planImport(
       'menu',
       [{ item_name: 'Pork Belly', category: 'meats', is_available: 'yes' }],
-      new Set()
+      new Set(), CATEGORIES
     )
 
     expect(result.records).toEqual([

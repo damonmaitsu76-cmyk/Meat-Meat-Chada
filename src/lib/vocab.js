@@ -39,10 +39,6 @@ export const RESERVATION_LABEL = {
 
 export const isOpenReservation = (status) => RESERVATION_OPEN.includes(status)
 
-// ---- Menu categories (the list itself is a shared rule: MENU_CATEGORIES in rules.js) ---------------
-export const CATEGORY_LABEL = { meats: 'Meats', sides: 'Sides', drinks: 'Drinks', 'add-on': 'Add-ons' }
-export const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABEL).map(([key, label]) => ({ key, label }))
-
 // ---- Tables on the floor (derived by the database view tables_now) -----------------------------
 export const TABLE_LABEL = { available: 'Available', reserved: 'Reserved', dining: 'Dining' }
 

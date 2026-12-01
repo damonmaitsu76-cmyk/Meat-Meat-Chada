@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { withViewTransition } from '../../lib/viewTransition.js'
-import { glue, nextReservation, requestSummary, reservationLine } from '../../lib/floor.js'
+import { agoText, glue, minutesSince, nextReservation, requestSummary, reservationLine } from '../../lib/floor.js'
 
 function Chevron() {
   return (
@@ -10,30 +10,39 @@ function Chevron() {
   )
 }
 
-function Row({ to, count, label, detail }) {
+// A row opens another screen (to), or something on this one (onClick).
+function Row({ to, onClick, count, label, detail }) {
   const navigate = useNavigate()
+  const spoken = `${count} ${label}${detail ? `. ${detail}` : ''}`
+  const inside = (
+    <>
+      <strong className="attention-count">{count}</strong>
+      <span className="attention-text">
+        <span className="attention-label">{label}</span>
+        {detail && <span className="attention-detail">{detail}</span>}
+      </span>
+      <Chevron />
+    </>
+  )
   return (
     <li>
-      <Link className="attention-row" to={to} onClick={withViewTransition(navigate, to)} aria-label={`${count} ${label}${detail ? `. ${detail}` : ''}`}>
-        <strong className="attention-count">{count}</strong>
-        <span className="attention-text">
-          <span className="attention-label">{label}</span>
-          {detail && <span className="attention-detail">{detail}</span>}
-        </span>
-        <Chevron />
-      </Link>
+      {onClick ? (
+        <button className="attention-row" type="button" onClick={onClick} aria-label={spoken}>{inside}</button>
+      ) : (
+        <Link className="attention-row" to={to} onClick={withViewTransition(navigate, to)} aria-label={spoken}>{inside}</Link>
+      )}
     </li>
   )
 }
 
 // Only what needs a person right now. With nothing to do, the rail on a wide screen keeps its
 // label and says so, so it never reads as empty space. On a phone the section is simply absent.
-export default function AttentionList({ requests, pendingReservations, tablesById, today, now }) {
-  if (requests.length === 0 && pendingReservations.length === 0) {
+export default function AttentionList({ requests, pendingReservations, presentTables = [], tablesById, today, now, onSelectTable }) {
+  if (requests.length === 0 && pendingReservations.length === 0 && presentTables.length === 0) {
     return (
       <section className="attention attention-empty" aria-labelledby="attention-title">
         <h2 id="attention-title">Needs attention</h2>
-        <p className="attention-clear">Nothing right now. Open requests and reservations waiting for approval show up here.</p>
+        <p className="attention-clear">Nothing right now. Open requests, reservations waiting for approval and unseated tables where someone has the menu open show up here.</p>
       </section>
     )
   }
@@ -45,6 +54,15 @@ export default function AttentionList({ requests, pendingReservations, tablesByI
     <section className="attention" aria-labelledby="attention-title">
       <h2 id="attention-title">Needs attention</h2>
       <ul className="attention-list">
+        {presentTables.length > 0 && (
+          // Earliest first; the row opens that table so staff can seat the guests or turn the phone away.
+          <Row
+            onClick={() => onSelectTable(presentTables[0].table_id)}
+            count={presentTables.length}
+            label={presentTables.length === 1 ? `Someone at the menu of Table ${presentTables[0].table.table_number}` : 'Unseated tables with someone at the menu'}
+            detail={glue(presentTables.map((p) => `${presentTables.length > 1 ? `Table ${p.table.table_number}, opened` : 'Not seated yet. Opened'} ${agoText(minutesSince(p.since, now))}`).join(' · '))}
+          />
+        )}
         {requests.length > 0 && (
           <Row
             to="/staff/requests"

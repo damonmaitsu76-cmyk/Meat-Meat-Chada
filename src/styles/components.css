@@ -29,7 +29,7 @@ a.btn { text-decoration: none; }
 
 .field { display: grid; gap: var(--s2); margin: 0 0 var(--s4); color: var(--text-2); font-size: var(--fs-sm); font-weight: 500; }
 .field input, .field select, .field textarea, .field-control,
-.search, .lookup input, .tm-edit-input, .mm-edit-input {
+.search, .lookup input, .tm-edit-input, .mm-edit-input, .mm-cat-input {
   width: 100%;
   min-height: 44px;
   padding: 0 var(--s3);
@@ -176,15 +176,31 @@ a.btn { text-decoration: none; }
 .content-ground .sk-card, .content-ground .sk-row { background: var(--bg); }
 .content-ground .sk-row { padding: var(--s3) var(--s4); border: 0; border-radius: var(--r-card); }
 
-/* ---------- toasts: short messages that leave on their own ---------- */
+/* ---------- toasts: short messages that leave on their own ----------
+   A white card with a coloured mark: it stands out on the dark header and on the page alike.
+   The words say what happened; the mark and colour only back them up. */
 .toaster { position: fixed; z-index: 60; inset: calc(var(--s3) + env(safe-area-inset-top, 0px)) var(--s3) auto; display: flex; justify-content: center; pointer-events: none; }
-.toast-list { display: grid; gap: var(--s2); width: min(440px, 100%); margin: 0; padding: 0; list-style: none; }
-.toast { pointer-events: auto; display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: var(--r-card); background: var(--charcoal); color: var(--white); box-shadow: var(--shadow-float); }
-/* No colour code: a warning toast says in words what went wrong (and screen readers hear it at once). */
-.toast-text { flex: 1 1 auto; margin: 0; font-size: var(--fs-sm); font-weight: 600; }
-.toast-action { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s3); border: 1px solid var(--neutral-line); border-radius: var(--r-ctrl); background: transparent; color: var(--white); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
-.toast-close { flex: 0 0 auto; width: 44px; min-height: 44px; border: 0; border-radius: var(--r-ctrl); background: transparent; color: var(--white); font-size: var(--fs-close); line-height: 1; }
-.toast :focus-visible { outline-color: var(--white); }
+.toast-list { display: flex; flex-direction: column; gap: var(--s2); width: min(440px, 100%); margin: 0; padding: 0; list-style: none; }
+.toast { position: relative; overflow: hidden; pointer-events: auto; display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s2) var(--s1) var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); color: var(--text); box-shadow: var(--shadow-float); }
+.toast-icon { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-pill); background: var(--ok-soft); color: var(--ok); }
+.toast-warn .toast-icon { background: var(--warn-soft); color: var(--warn); }
+.toast-info .toast-icon { background: var(--ink-soft); color: var(--text); }
+.toast-text { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-sm); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.toast-action { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctrl); background: var(--card); color: var(--text); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
+@media (hover: hover) { .toast-action:hover { background: var(--ink-soft); } .toast-close:hover { background: var(--ink-soft); color: var(--text); } }
+.toast-close { flex: 0 0 auto; display: grid; place-items: center; width: 44px; min-height: 44px; border: 0; border-radius: var(--r-ctrl); background: transparent; color: var(--text-2); }
+.toast :focus-visible { outline-color: var(--brand); }
+/* The time left before it leaves. */
+.toast-timer { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: var(--ok); transform-origin: left center; animation: toast-timer linear forwards; }
+.toast-warn .toast-timer { background: var(--warn); }
+.toast-info .toast-timer { background: var(--text-2); }
+@keyframes toast-timer { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .toast-timer { display: none; } }
+/* Staff on a wide screen: the bottom right corner, newest nearest the edge. */
+@media (min-width: 720px) {
+  .toaster-corner { inset: auto var(--s5) calc(var(--s5) + env(safe-area-inset-bottom, 0px)) auto; justify-content: flex-end; }
+  .toaster-corner .toast-list { flex-direction: column-reverse; width: 400px; }
+}
 @media print { .toaster { display: none; } }
 
 /* ---------- error screen ---------- */

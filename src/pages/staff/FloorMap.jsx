@@ -3,7 +3,7 @@ import { plural, summarizeFloor } from '../../lib/floor.js'
 import FloorTile from './FloorTile.jsx'
 
 // The room: a heading with a one-line count, then every active table in number order.
-export default function FloorMap({ tables, sessionByTable, bookingsByTable, requestCountByTable, slotMinutes, now, onSelect }) {
+export default function FloorMap({ tables, sessionByTable, bookingsByTable, requestCountByTable, presenceByTable = {}, slotMinutes, now, onSelect }) {
   const summary = summarizeFloor(tables, sessionByTable)
 
   return (
@@ -30,6 +30,7 @@ export default function FloorMap({ tables, sessionByTable, bookingsByTable, requ
                 session={sessionByTable[table.table_id]}
                 booking={(bookingsByTable[table.table_id] || [])[0]}
                 requestCount={requestCountByTable[table.table_id] || 0}
+                present={Boolean(presenceByTable[table.table_id])}
                 slotMinutes={slotMinutes}
                 now={now}
                 onSelect={() => onSelect(table.table_id)}

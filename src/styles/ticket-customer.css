@@ -94,7 +94,10 @@
   border-radius: var(--r-card);
   background: var(--charcoal);
 }
-.menu-tabs .tab { min-height: 44px; border-bottom: 0; border-radius: var(--r-ctrl); color: var(--neutral-line); }
+/* Managers can add categories, so the row scrolls sideways once the tabs no longer fit. */
+.menu-tabs { overflow-x: auto; scrollbar-width: none; }
+.menu-tabs::-webkit-scrollbar { display: none; }
+.menu-tabs .tab { flex: 1 0 auto; min-height: 44px; padding-inline: var(--s3); border-bottom: 0; border-radius: var(--r-ctrl); color: var(--neutral-line); white-space: nowrap; }
 .menu-tabs .tab.active { background: var(--bg); color: var(--text); }
 .menu-tabs :focus-visible { outline-color: var(--white); }
 

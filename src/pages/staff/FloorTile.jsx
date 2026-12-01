@@ -16,7 +16,8 @@ function Seats({ side, seats }) {
 // One table on the floor. An open table is a dashed outline, like a table drawn on a plan;
 // a table in use fills in, with a ticket-style block that says who is there and for how long.
 // A session never ends by itself, so a party past its time slot is marked "Over time" until staff end it.
-export default function FloorTile({ table, session, booking, requestCount, slotMinutes, now, onSelect }) {
+// A table nobody is seated at lights up while someone has its QR menu open ("At the menu").
+export default function FloorTile({ table, session, booking, requestCount, present = false, slotMinutes, now, onSelect }) {
   const { tone, state, name, party, time } = tileDetails(table, session, booking)
   const seats = seatLayout(table.capacity, session ? session.party_size : 0)
   const seated = session ? minutesSince(session.seated_at, now) : null
@@ -33,12 +34,13 @@ export default function FloorTile({ table, session, booking, requestCount, slotM
     seated !== null ? `seated ${agoText(seated)}` : time,
     over > 0 ? `${formatDuration(over)} past the ${slotMinutes} minute time slot` : '',
     requestCount > 0 ? `${plural(requestCount, 'open request', 'open requests')}` : '',
+    present ? 'someone has the menu open' : '',
   ]
     .filter(Boolean)
     .join(', ')
 
   return (
-    <button className={`tile ${tone}${over > 0 ? ' over' : ''}`} type="button" aria-label={spoken} onClick={onSelect}>
+    <button className={`tile ${tone}${over > 0 ? ' over' : ''}${present ? ' present' : ''}`} type="button" aria-label={spoken} onClick={onSelect}>
       <Seats side="top" seats={seats.top} />
       <Seats side="bottom" seats={seats.bottom} />
 
@@ -47,7 +49,9 @@ export default function FloorTile({ table, session, booking, requestCount, slotM
           <span className="tile-label">Table</span>
           <strong className="tile-number">{table.table_number}</strong>
         </span>
-        {requestCount > 0 && <span className="tile-flag">{plural(requestCount, 'request', 'requests')}</span>}
+        {requestCount > 0 ? (
+          <span className="tile-flag">{plural(requestCount, 'request', 'requests')}</span>
+        ) : present && <span className="tile-flag">At the menu</span>}
       </span>
 
       {state ? (

@@ -40,6 +40,9 @@ drop table if exists
   public.dining_sessions,
   public.reservations,
   public.menu_items,
+  public.menu_categories,
+  public.table_presence,
+  public.blocked_devices,
   public.restaurant_tables,
   public.activity_logs,
   public.settings,
@@ -67,14 +70,18 @@ begin
         'guard_reservation_transition', 'guard_request_transition', 'guard_session_transition',
         'set_updated_at', 'log_row_change', 'guard_table_change', 'guard_own_account',
         'guard_last_admin', 'log_user_change', 'guard_refill_insert', 'guard_reservation_insert',
+        'clear_table_presence',
         -- guests
         'get_public_info', 'get_menu', 'submit_refill_request', 'get_table_requests',
         'get_open_slots', 'submit_reservation', 'get_reservation', 'cancel_reservation',
+        'report_presence',
         -- staff
         'approve_reservation', 'decline_reservation', 'staff_cancel_reservation',
         'confirm_arrival', 'record_walkin', 'end_session', 'set_table_status',
         'set_dish_availability', 'advance_refill_request', 'reject_refill_request',
         'cancel_refill_request', 'log_import', 'log_own_password_change', 'get_report',
+        'get_table_presence', 'reject_presence', 'unblock_devices', 'get_blocked_devices',
+        'add_menu_category',
         -- scheduled
         'release_late_reservations', 'release_finished_tables', 'purge_old_contacts'])
   loop
