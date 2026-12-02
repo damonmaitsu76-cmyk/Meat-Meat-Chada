@@ -99,13 +99,13 @@
 /* ---------- dashboard ---------- */
 .attention h2, .floor-heading h2 { font-size: 1.9rem; line-height: 1; }
 .attention-count { font-size: 2.6rem; }
-.tile-number { font-size: 3rem; letter-spacing: -0.02em; }
-/* Table numbers go up to 99999: longer numbers step down so they stay on one line in the tile. */
+.tile-number { font-size: 3.6rem; letter-spacing: -0.03em; }
+/* Table numbers go up to 99999: longer numbers step down so they stay inside the grill plate. */
 .tile-number { white-space: nowrap; }
-.tile-number[data-digits="3"] { font-size: 2.4rem; }
-.tile-number[data-digits="4"] { font-size: 1.9rem; }
-.tile-number[data-digits="5"] { font-size: 1.55rem; }
-.tile-label { font-size: var(--fs-meta); }
+.tile-number[data-digits="2"] { font-size: 3.2rem; }
+.tile-number[data-digits="3"] { font-size: 2.2rem; }
+.tile-number[data-digits="4"] { font-size: 1.7rem; }
+.tile-number[data-digits="5"] { font-size: 1.35rem; }
 
 /* ---------- request tickets ---------- */
 .request-ticket { position: relative; }

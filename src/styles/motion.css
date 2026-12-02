@@ -211,11 +211,12 @@
 }
 
 /* ---------- the floor ---------- */
-.seats { transition: translate var(--t-press); }
 .attention-chevron { transition: transform var(--t-press); }
+.gs-chairs { transform-origin: 50px 50px; transition: scale var(--t-press); }
+.gs:active { scale: 0.98; }
 @media (hover: hover) {
-  .tile:not(.present):hover .seats.top { translate: 0 -3px; }
-  .tile:not(.present):hover .seats.bottom { translate: 0 3px; }
+  /* Chairs slide back from the grill under a pointer, as if someone is about to sit. */
+  .gs:not(.present):hover .gs-chairs { scale: 1.05; }
   .attention-row:hover .attention-chevron { transform: translateX(var(--s1)); }
 }
 
@@ -316,11 +317,14 @@
 .blocked-action { animation: rise var(--t-print) 680ms backwards; }
 .login-card::before, .login-card::after, .blocked-action::before, .blocked-action::after { animation: notch-pop var(--t-press) 800ms backwards; }
 
-/* ---------- the floor: a table that changes state lands with a small thunk ---------- */
-.tile.dining, .tile.reserved { animation: tile-thunk 480ms var(--ease-spring); }
-/* Someone opens the menu at an empty table: the tile lands once and the chairs slide out. Once. */
-.tile.present { animation: tile-thunk 480ms var(--ease-spring); }
-.tile.present .seats { transition: translate 420ms var(--ease-spring); }
+/* ---------- the floor: a table that changes state lands, its stamp is pressed on, and a lit grill's meter draws in. Once each. ---------- */
+@keyframes gs-press { from { opacity: 0; scale: 1.7; rotate: -14deg; } 60% { opacity: 1; scale: 0.94; } }
+@keyframes gs-meter-in { from { stroke-dasharray: 0 100; } }
+.gs.dining, .gs.reserved, .gs.present { animation: tile-thunk 480ms var(--ease-spring); }
+.gs-stamp { animation: gs-press 420ms var(--ease-out) 120ms backwards; }
+.gs-meter { animation: gs-meter-in 900ms var(--ease-out) 200ms backwards; transition: stroke-dasharray var(--t-slow); }
+/* Someone opens the menu at an empty table: the chairs are pulled back from the grill, once. */
+.gs.present .gs-chairs { scale: 1.1; transition: scale 420ms var(--ease-spring); }
 .tile-flag { animation: stamp var(--t-press) backwards; }
 .dash-rail > * { animation: rise var(--t-print) backwards; animation-delay: calc(var(--i) * var(--stagger) + 120ms); }
 

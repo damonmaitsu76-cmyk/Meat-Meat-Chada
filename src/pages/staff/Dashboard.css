@@ -39,81 +39,93 @@ button.attention-row { width: 100%; border: 0; border-radius: 0; background: tra
 .floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--size-tile-min), 1fr)); gap: var(--s8) var(--s4); margin: 0; padding: var(--s6) 0 var(--s2); list-style: none; }
 .floor > li { min-width: 0; }
 
-/* A tile is a table. Same size in every state, so the room does not shift when guests sit. */
-.tile {
+/* A tile is a samgyup table seen from above: a grill plate with the number inked in its middle,
+   chairs around it, and a rubber stamp pressed over the plate's edge. Same size in every state,
+   so the room does not shift when guests sit. */
+.floor { gap: var(--s3); padding-top: var(--s4); }
+.gs {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--s3);
+  align-items: center;
   width: 100%;
   height: 100%;
-  min-height: var(--size-tile-height);
-  padding: var(--s4);
-  border: 1px solid var(--control);
-  border-radius: var(--r-card);
-  background: transparent;
+  min-height: 204px;
+  padding: var(--s3) var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
+  background: var(--bg);
   color: var(--text);
   font: inherit;
-  text-align: left;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+  text-align: center;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
 }
-.tile:active { transform: scale(0.98); }
-.tile.open { border-style: dashed; }
-.tile.reserved { background: var(--warn-soft); border-color: var(--warn-line); }
-.tile.dining { background: var(--charcoal); border-color: var(--charcoal); color: var(--white); }
-@media (hover: hover) { .tile.open:hover { background: var(--ink-soft); } }
+.gs.reserved { border-color: var(--warn-line); background: var(--warn-soft); }
+.gs.dining { border-color: var(--charcoal); background: var(--charcoal); color: var(--white); }
+.gs.dining.over { border-color: var(--warn-line); }
+.gs.present { border-color: var(--brand); background: var(--brand-soft); }
+.gs.reserved.present { border-color: var(--warn-line); background: var(--warn-soft); }
+@media (hover: hover) { .gs.open:not(.present):hover { background: var(--ink-soft); } }
 
-/* Chairs sit just outside the long edges. A filled chair is a seated guest, so a party reads without any text. */
-.seats { position: absolute; right: var(--s4); left: var(--s4); display: flex; justify-content: center; gap: var(--s2); pointer-events: none; }
-.seats.top { bottom: calc(100% + 1px); }
-.seats.bottom { top: calc(100% + 1px); }
-.seat { flex: 0 1 var(--size-seat-width); height: var(--size-seat-height); border: 1px solid var(--control); background: var(--bg); transition: background var(--t-fast), border-color var(--t-fast); }
-.seats.top .seat { border-bottom: 0; border-radius: var(--r-seat) var(--r-seat) 0 0; }
-.seats.bottom .seat { border-top: 0; border-radius: 0 0 var(--r-seat) var(--r-seat); }
-.tile.reserved .seat { border-color: var(--warn); }
-.tile.dining .seat.taken { background: var(--charcoal); border-color: var(--charcoal); }
+/* The plate, with the number inked large in its middle: pale while the grill is cold, inked once in use. */
+.gs-plate-box { position: relative; display: grid; place-items: center; width: 100%; max-width: 156px; aspect-ratio: 1; }
+.gs-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gs-plate-box .tile-number { position: relative; translate: 0 0.04em; color: var(--control); font-family: var(--font-ticket); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.gs.dining .tile-number { color: var(--white); }
+.gs.reserved .tile-number { color: var(--warn); }
+.gs.present .tile-number { color: var(--brand); }
+.gs.reserved.present .tile-number { color: var(--warn); }
 
-/* "Table" small, the number large. */
-.tile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); min-width: 0; }
-.tile-id { display: grid; gap: var(--s1); }
-.tile-label { color: var(--text-3); font-size: var(--fs-meta); line-height: 1; }
-.tile-number { font-family: var(--font-display); font-size: var(--fs-figure-lg); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.tile.dining .tile-label { color: var(--neutral-line); }
+.gs-chair { fill: var(--bg); stroke: var(--control); stroke-width: 1.1; stroke-linejoin: round; }
+.gs-plate { fill: transparent; }
+.gs-rim { fill: none; stroke: var(--control); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.gs-meter { fill: none; stroke: var(--white); stroke-width: 4; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50px 50px; }
 
-/* Chili red is the only accent, so it marks the one thing that needs a person: open requests. */
-.tile-flag { padding: var(--s1) var(--s2); border-radius: var(--r-chip); background: var(--brand); color: var(--white); font-size: var(--fs-meta); font-weight: 600; line-height: 1.2; white-space: nowrap; animation: tile-in var(--t-enter); }
+.gs.reserved .gs-chair { fill: var(--warn-soft); stroke: var(--warn); }
+.gs.reserved .gs-plate { fill: var(--card); }
+.gs.reserved .gs-rim { stroke: var(--warn); stroke-dasharray: none; }
+/* A lit grill: dark plate, solid rim, white meter for the time used, a filled chair per guest. */
+.gs.dining .gs-plate { fill: var(--ink-line); }
+.gs.dining .gs-rim { stroke: var(--ink-line); stroke-width: 4; stroke-dasharray: none; }
+.gs.dining .gs-chair { fill: var(--charcoal); stroke: var(--neutral-line); }
+.gs.dining .gs-chair.taken { fill: var(--white); stroke: var(--white); }
+.gs.dining.over .gs-meter { stroke: var(--warn-line); }
+.gs.present .gs-chair { fill: var(--brand-soft); stroke: var(--brand); }
+.gs.present .gs-rim { stroke: var(--brand); }
 
-/* The order-ticket motif: a dashed tear line above the state, a mono stamp on the right.
-   It slides in once when a table changes state, so a change on the floor is noticed. */
-.tile-foot { display: grid; gap: var(--s1); min-width: 0; padding-top: var(--s3); border-top: 1px dashed var(--control); animation: tile-in var(--t-enter); }
-.tile.reserved .tile-foot { border-top-color: var(--warn-line); }
-.tile-state-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
-.tile-state-word { font-size: var(--fs-sm); font-weight: 700; }
-.tile.reserved .tile-state-word { color: var(--warn); }
-.tile-stamp { color: var(--text-2); font-size: var(--fs-meta); white-space: nowrap; }
-.tile.dining .tile-stamp, .tile.dining .tile-party { color: var(--neutral-line); }
-/* A party past its time slot: same tile, amber outline and text, so it stands out in the room. */
-.tile.dining.over { border-color: var(--warn-line); }
-.tile.dining.over .tile-state-word, .tile.dining.over .tile-stamp { color: var(--warn-line); }
-.tile-guest { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--fs-sm); font-weight: 600; overflow-wrap: anywhere; }
-.tile-party { color: var(--text-2); font-size: var(--fs-meta); }
-.tile-capacity { color: var(--text-3); font-size: var(--fs-meta); }
-@keyframes tile-in { from { opacity: 0; transform: translateY(var(--s1)); } }
-/* Someone has this table's QR menu open and nobody is seated. The chairs are pulled out (pushed off
-   the table edge, outlined in chili red) and the foot reads "At the menu" with a stamp, so the change
-   is in shape and words, not colour alone. A 2px border drawn inside keeps the tile's size. Nothing
-   loops: the tile settles once when someone arrives (motion.css). */
-.tile.present { border-style: solid; border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
-.tile.present .seats.top { translate: 0 calc(-1 * var(--s1)); }
-.tile.present .seats.bottom { translate: 0 var(--s1); }
-.tile.present .seat { border-color: var(--brand); }
-.tile-present-foot { border-top-color: var(--brand); }
-.tile-present-foot .tile-state-word, .tile-present-line { color: var(--danger); }
-.tile-present-foot .tile-stamp { color: var(--danger); white-space: normal; }
-.tile-present-line { font-size: var(--fs-meta); font-weight: 700; }
-/* A booked table with someone at its menu keeps its amber look; only the extra line is red. */
-.tile.reserved.present { border-color: var(--warn-line); background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+/* The rubber stamp, pressed over the bottom of the plate between two chairs. It carries the tile's
+   own colour behind it, so it cuts the rim like ink over a drawing. */
+.gs-stamp {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  max-width: 100%;
+  margin-top: -20px;
+  padding: 2px var(--s2) 3px;
+  border: 2px solid currentColor;
+  border-radius: var(--r-chip);
+  background: var(--bg);
+  rotate: -5deg;
+  line-height: 1.15;
+}
+.gs-stamp-word { font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; }
+.gs-stamp-time { font-size: var(--fs-meta); white-space: nowrap; }
+.gs.dining .gs-stamp { background: var(--charcoal); }
+.gs.dining.over .gs-stamp { color: var(--warn-line); }
+.gs.reserved .gs-stamp { background: var(--warn-soft); color: var(--warn); }
+.gs.present .gs-stamp { background: var(--brand-soft); color: var(--danger); }
+.gs.reserved.present .gs-stamp { background: var(--warn-soft); color: var(--warn); }
+
+/* Under the plate: who and how many. */
+.gs-caption { display: grid; justify-items: center; gap: 2px; width: 100%; min-width: 0; margin-top: auto; padding-top: var(--s2); }
+.gs-guest { max-width: 100%; overflow: hidden; font-size: var(--fs-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.gs-meta { color: var(--text-2); font-size: var(--fs-meta); }
+.gs.open:not(.present) .gs-meta { color: var(--text-3); }
+.gs.dining .gs-meta { color: var(--neutral-line); }
+.gs-alert, .gs.dining .gs-alert { color: var(--danger); font-weight: 700; }
+
+/* Chili red marks the one thing that needs a person: open requests. */
+.tile-flag { margin-bottom: var(--s1); padding: var(--s1) var(--s2); border-radius: var(--r-chip); background: var(--brand); color: var(--white); font-size: var(--fs-meta); font-weight: 600; line-height: 1.2; white-space: nowrap; }
 
 .panel-meta { margin: 0 0 var(--s2); color: var(--text-2); font-size: var(--fs-sm); }
 .panel-section { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }

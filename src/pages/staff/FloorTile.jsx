@@ -1,31 +1,46 @@
 import { formatDuration } from '../../lib/format.js'
-import { agoText, minutesOver, minutesSince, plural, seatLayout, tileDetails } from '../../lib/floor.js'
+import { MAX_SEATS_SHOWN, agoText, minutesOver, minutesSince, plural, slotShare, tileDetails } from '../../lib/floor.js'
 
-// Chairs along one long side of the table. Decorative: the tile's label carries the same facts.
-function Seats({ side, seats }) {
-  if (seats.length === 0) return null
+const RIM = 33 // the grill plate's rim, in the drawing's 100 × 100 units
+const CHAIR_AT = 43 // how far from the middle the chairs stand
+// Chairs stand around the plate except for a gap at six o'clock, where the stamp lands.
+const GAP = 64 // degrees left free at the bottom
+
+// The table seen from above: a round grill plate with real chairs around it (a seat and a
+// backrest), backs to the room and seats to the grill. They leave a gap at six o'clock, where the
+// stamp lands, so the stamp never covers a chair. The rim is a meter that fills clockwise as the party
+// uses its time slot and stays full once they are over it. Decorative: the label carries the same facts.
+function Grill({ capacity, taken, share }) {
+  const shown = Math.max(0, Math.min(capacity, MAX_SEATS_SHOWN))
   return (
-    <span className={`seats ${side}`} aria-hidden="true">
-      {seats.map((taken, index) => (
-        <span key={index} className={`seat ${taken ? 'taken' : ''}`} />
-      ))}
-    </span>
+    <svg className="gs-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      <g className="gs-chairs">
+        {Array.from({ length: shown }, (_, index) => (
+          <g key={index} className={`gs-chair${index < taken ? ' taken' : ''}`} transform={`rotate(${180 + GAP / 2 + ((index + 0.5) / shown) * (360 - GAP)} 50 50) translate(50 ${50 - CHAIR_AT})`}>
+            <rect x="-4.5" y="-2" width="9" height="7" rx="1.6" />
+            <rect x="-5.5" y="-5" width="11" height="2.4" rx="1.2" />
+          </g>
+        ))}
+      </g>
+      <circle className="gs-plate" cx="50" cy="50" r={RIM - 4} />
+      <circle className="gs-rim" cx="50" cy="50" r={RIM} />
+      {share > 0 && <circle className="gs-meter" cx="50" cy="50" r={RIM} pathLength="100" strokeDasharray={`${(share * 100).toFixed(1)} 100`} />}
+    </svg>
   )
 }
 
-// One table on the floor. An open table is a dashed outline, like a table drawn on a plan;
-// a table in use fills in, with a ticket-style block that says who is there and for how long.
-// A session never ends by itself, so a party past its time slot is marked "Over time" until staff end it.
-// A table nobody is seated at changes while someone has its QR menu open: its chairs are pulled
-// out, as if a guest just sat down, and the foot says "At the menu" with how long ago. It is said in
-// words, not only in red, and it never pulses: the dashboard's toast and sound already announce it.
+// One table: a grill plate with the table number inked large in its middle, chairs around it,
+// and a rubber stamp pressed over the plate's edge that says the state in words with a mono time.
+// A cold grill (dashed rim, pale number, empty chairs, no stamp) is an open table. A lit one is
+// charcoal with a white number, a filled chair per guest and a rim that fills with the time slot;
+// past the slot the rim turns amber and the stamp reads "Over time". Someone at an unseated table's
+// menu pulls the chairs back and is stamped "At the menu", so it is never red alone.
 export default function FloorTile({ table, session, booking, requestCount, presence = null, slotMinutes, now, onSelect }) {
   const present = Boolean(presence)
   const { tone, state, name, party, time } = tileDetails(table, session, booking)
-  const seats = seatLayout(table.capacity, session ? session.party_size : 0)
   const seated = session ? minutesSince(session.seated_at, now) : null
   const over = session ? minutesOver(session.seated_at, slotMinutes, now) : 0
-  const stateWord = over > 0 ? 'Over time' : state
+  const share = session ? slotShare(seated, slotMinutes) : 0
   const stamp = over > 0 ? `+${formatDuration(over)}` : seated !== null ? formatDuration(seated) : time
   const waited = present ? formatDuration(minutesSince(presence.since, now)) : ''
   const phones = present && presence.devices > 1 ? plural(presence.devices, 'phone', 'phones') : ''
@@ -44,39 +59,34 @@ export default function FloorTile({ table, session, booking, requestCount, prese
     .filter(Boolean)
     .join(', ')
 
-  return (
-    <button className={`tile ${tone}${over > 0 ? ' over' : ''}${present ? ' present' : ''}`} type="button" aria-label={spoken} onClick={onSelect}>
-      <Seats side="top" seats={seats.top} />
-      <Seats side="bottom" seats={seats.bottom} />
+  const stampWord = state ? (over > 0 ? 'Over time' : state) : present ? 'At the menu' : ''
+  const stampTime = state ? stamp : present ? waited : ''
+  const lines = state
+    ? [name, party > 0 ? plural(party, 'guest', 'guests') : plural(table.capacity, 'seat', 'seats')].filter(Boolean)
+    : [present ? phones || 'Tap to seat' : plural(table.capacity, 'seat', 'seats')]
 
-      <span className="tile-head">
-        <span className="tile-id">
-          <span className="tile-label">Table</span>
-          <strong className="tile-number" data-digits={String(table.table_number).length}>{table.table_number}</strong>
-        </span>
-        {requestCount > 0 && <span className="tile-flag">{plural(requestCount, 'request', 'requests')}</span>}
+  return (
+    <button className={`tile gs ${tone}${over > 0 ? ' over' : ''}${present ? ' present' : ''}${stampWord ? ' stamped' : ''}`} type="button" aria-label={spoken} onClick={onSelect}>
+      <span className="gs-plate-box">
+        <Grill capacity={table.capacity} taken={session ? session.party_size : 0} share={share} />
+        <strong className="tile-number" data-digits={String(table.table_number).length}>{table.table_number}</strong>
       </span>
 
-      {state ? (
-        <span key={tone} className="tile-foot">
-          <span className="tile-state-row">
-            <span className="tile-state-word">{stateWord}</span>
-            {stamp && <span className="ticket tile-stamp">{stamp}</span>}
-          </span>
-          {name && <span className="tile-guest">{name}</span>}
-          {party > 0 && <span className="tile-party">{plural(party, 'guest', 'guests')}</span>}
-          {/* A booked table someone is already at: often the party arriving early. */}
-          {present && <span className="tile-present-line">At the menu</span>}
+      {stampWord && (
+        <span key={`${tone}-${present}-${over > 0}`} className="gs-stamp">
+          <span className="gs-stamp-word">{stampWord}</span>
+          {stampTime && <span className="ticket gs-stamp-time">{stampTime}</span>}
         </span>
-      ) : present ? (
-        <span key="present" className="tile-foot tile-present-foot">
-          <span className="tile-state-word">At the menu</span>
-          <span className="ticket tile-stamp">{waited}</span>
-          <span className="tile-party">{phones || 'Tap to seat'}</span>
-        </span>
-      ) : (
-        <span className="tile-capacity">{plural(table.capacity, 'seat', 'seats')}</span>
       )}
+
+      <span className="gs-caption">
+        {requestCount > 0 && <span className="tile-flag">{plural(requestCount, 'request', 'requests')}</span>}
+        {lines.map((line, index) => (
+          <span key={index} className={index === 0 && state && name ? 'gs-guest' : 'gs-meta'}>{line}</span>
+        ))}
+        {/* A booked table someone is already at: often the party arriving early. */}
+        {state && present && <span className="gs-meta gs-alert">At the menu · {waited}</span>}
+      </span>
     </button>
   )
 }

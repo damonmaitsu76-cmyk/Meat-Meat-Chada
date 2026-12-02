@@ -72,6 +72,18 @@ export function seatLayout(capacity, taken) {
   return { top, bottom }
 }
 
+// How much of the time slot a seated party has used, from 0 to 1. It stays at 1 once they run over.
+export function slotShare(seatedMinutes, slotMinutes) {
+  if (!(slotMinutes > 0) || !(seatedMinutes > 0)) return 0
+  return Math.min(1, seatedMinutes / slotMinutes)
+}
+
+// Minutes left in the time slot; 0 once the party has run over.
+export function slotLeft(seatedMinutes, slotMinutes) {
+  if (!(slotMinutes > 0)) return 0
+  return Math.max(0, slotMinutes - Math.max(0, seatedMinutes || 0))
+}
+
 export function summarizeFloor(tables, sessionByTable) {
   const summary = { dining: 0, reserved: 0, open: 0, guests: 0 }
   for (const table of tables) {

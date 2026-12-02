@@ -6,7 +6,7 @@ import { confirmDialog } from '../../components/dialogs.js'
 import { toast } from '../../components/toast.js'
 import { Field, Notice, PageToolbar, Skeleton, StatusChip } from '../../components/ui.jsx'
 import { MAX_TABLE_SEATS } from '../../lib/rules.js'
-import { getSiteBaseUrl, isLocalAddress } from '../../lib/siteUrl.js'
+import { getSiteBaseUrl, isLocalAddress, localMenuBase } from '../../lib/siteUrl.js'
 import { newToken } from '../../lib/token.js'
 import { staffError } from '../../lib/errors.js'
 import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
@@ -79,7 +79,7 @@ function LocalQrNotice({ hostname }) {
   return <Notice tone="warn">These QR codes point to {hostname}, which only works on this computer. Open the live site and print them from there.</Notice>
 }
 
-function QrModal({ table, baseUrl, localHostname, onClose, onPrint, onReset }) {
+function QrModal({ table, baseUrl, localHostname, menuBase, onClose, onPrint, onReset }) {
   const url = `${baseUrl}/menu/${table.qr_token}`
   const [result, setResult] = useState(null) // { url, img }
 
@@ -119,6 +119,12 @@ function QrModal({ table, baseUrl, localHostname, onClose, onPrint, onReset }) {
               Reset QR code
             </button>
           </div>
+        )}
+        {/* Testing on this computer: open the menu this QR code leads to, on the local app. */}
+        {menuBase && (
+          <a className="tm-menu-link" href={`${menuBase}/menu/${table.qr_token}`} target="_blank" rel="noreferrer">
+            Open this table's menu here
+          </a>
         )}
       </div>
     </Modal>
@@ -181,6 +187,9 @@ export default function TableManagement() {
   const suggested = all.reduce((max, t) => Math.max(max, t.table_number), 0) + 1
   const baseUrl = getSiteBaseUrl()
   const localHostname = isLocalAddress(baseUrl) ? new URL(baseUrl).hostname.replace(/^\[|\]$/g, '') : ''
+  // Only while the app runs on this computer or the local network: each table gets a link to its
+  // menu on this same address, so a guest's view can be tested without printing or scanning a code.
+  const menuBase = localMenuBase()
 
   async function addTable(e, newNumber, newSeats) {
     e.preventDefault()
@@ -358,6 +367,7 @@ export default function TableManagement() {
                         </>}
                         {!editing && table.is_active && <>
                           <button className="btn small secondary" type="button" aria-label={`Show QR code for Table ${table.table_number}`} onClick={() => setQrTable(table)}>QR code</button>
+                          {menuBase && <a className="btn small secondary" href={`${menuBase}/menu/${table.qr_token}`} target="_blank" rel="noreferrer" aria-label={`Open the menu for Table ${table.table_number} in a new tab`}>Menu</a>}
                           <button className="btn small secondary" type="button" aria-label={`Edit Table ${table.table_number}`} disabled={busy} onClick={() => setEdit({ id: table.table_id, number: String(table.table_number), seats: String(table.capacity) })}>Edit</button>
                         </>}
                         {!editing && !table.is_active && <button className="btn small secondary" type="button" aria-label={`Restore Table ${table.table_number}`} disabled={busy} onClick={() => setActive(table, true)}>Restore</button>}
@@ -379,6 +389,7 @@ export default function TableManagement() {
             table={qrTable}
             baseUrl={baseUrl}
             localHostname={localHostname}
+            menuBase={menuBase}
             onClose={() => setQrTable(null)}
             onPrint={(t) => printTables([t])}
             onReset={resetQr}

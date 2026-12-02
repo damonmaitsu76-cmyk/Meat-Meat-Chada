@@ -56,17 +56,17 @@ Use the shared Button, Field, StatusChip, Notice, RecordCard, ResponsiveRecords,
 
 ## Floor map
 
-The staff floor is drawn like a floor plan, and service fills it in.
+The staff floor is the dining room seen from above: every table is a round grill plate with its chairs around it and its number inked large in the middle, and service stamps it.
 
-- An open table is a dashed outline with its chairs drawn as empty outlines and its seat count in the corner. It stays quiet so tables in use stand out.
-- A table in use fills in. Dining is solid charcoal with a filled chair for each seated guest, in facing pairs. Reserved or held is warning-soft with a solid edge. Every tile is the same size in every state, so the room does not shift when guests sit.
-- State is never color alone: dashed versus solid edge, filled versus empty chairs, and a visible word (Dining, Booked, Held, Reserved) with a mono stamp for the time seated or the booking time.
+- An open table is a cold grill: a paper tile, a dashed rim, a pale number, empty chairs with their backs to the room, and its seat count under it. No stamp. A quiet room reads as a sheet of light figures.
+- A table in use lights up and is stamped. Dining is a charcoal tile with a dark plate, a white number and a filled chair for each seated guest. The rim is a meter: it fills clockwise as the party uses its time slot and stays full, in amber, once they are over it. Reserved or held is warning-soft with a solid amber rim and an amber number. Every tile is the same size in every state, so the room does not shift when guests sit.
+- State is never color alone: a rubber stamp pressed over the bottom of the plate says it in words (Dining, Over time, Booked, Held, Reserved, At the menu) with a mono time, plus dashed versus solid rim, pale versus inked number, and filled versus empty chairs. Chairs (a seat and a backrest) leave a gap at six o'clock where the stamp lands, so it never covers one.
 - On the floor sheet, chili red appears three times: the request flag on a tile, the count in Needs attention, and a table someone is at the menu of.
-- Someone at an unseated table's menu: the tile gets a solid chili edge and soft fill, its chairs are pushed out off the table edge, and the foot reads "At the menu" with a mono stamp for how long ago (and the phone count when more than one). It is never the request pill, never pulses, and lands once like any other state change. A booked table keeps its amber look and adds an "At the menu" line.
+- Someone at an unseated table's menu: the tile gets a chili edge and soft fill, its number is inked in chili, its chairs are pulled back from the grill, and it is stamped "At the menu" with how long ago (and the phone count when more than one). It is never the request pill and never pulses. A booked table keeps its amber look and adds an "At the menu" line.
 - Blocked phones (Settings) are listed one row per table, not per phone, in their own card outside the settings form, because unblocking applies at once. Past six tables the rest fold behind "Show all".
 - Staff errors keep the database's words, but a dropped connection always reads "Cannot reach the server…", never the browser's "TypeError: Failed to fetch", and the page retries by itself when the connection returns.
 - Needs attention is one grouped list of links, in a rail beside the floor on wide screens, set off from the floor by a dashed line. Each row says what, where and how long (tables, oldest wait, next reservation). With nothing to do, the rail keeps its label and says so, so it never reads as empty space; on a phone the section is absent.
-- A table that changes state lands with one short thunk and its state block slides in. It never loops.
+- A table that changes state lands with one short thunk, its stamp is pressed on, and a lit grill's meter draws in. Once each. Chairs slide back from the grill under a pointer. Nothing loops.
 - Phones show two tables per row. Wider screens fill the row with tiles of at least `--size-tile-min`.
 - Tile logic (state, chair fill, attention lines) lives in `src/lib/floor.js` with tests in `floor.test.js`; `/__design` in development shows every state.
 

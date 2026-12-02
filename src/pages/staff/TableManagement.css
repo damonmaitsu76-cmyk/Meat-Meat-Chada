@@ -6,13 +6,15 @@
 .tm-body { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4); min-width: 0; padding: var(--s3) var(--s4); }
 .tm-row-main { display: flex; align-items: center; gap: var(--s4); min-width: 0; }
 .tm-removed-toggle { margin-top: var(--s3); }
-.tm-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--s2); margin-left: auto; }
+.tm-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); margin-left: auto; }
 .tm-edit { display: grid; grid-template-columns: repeat(2, minmax(100px, 160px)); gap: var(--s3); }
 .tm-edit .field { margin: 0; }
 
 .tm-qr { display: grid; justify-items: center; gap: var(--s3); margin-top: var(--s3); }
 .tm-qr img { width: 260px; height: 260px; max-width: 100%; }
 .tm-qr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); }
+/* Local testing only: a plain link under the QR actions to the menu on this same address. */
+.tm-menu-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-2); font-size: var(--fs-sm); text-align: center; }
 
 /* The QR sheet. The browser's own header and footer (date, page title, address) must not end up
    printed on a table sticker. Margin 0 on the page removes them, so the sheet pads itself instead. */

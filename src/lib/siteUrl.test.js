@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getSiteBaseUrl, isLocalAddress } from './siteUrl.js'
+import { getSiteBaseUrl, isLocalAddress, localMenuBase } from './siteUrl.js'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -49,5 +49,18 @@ describe('isLocalAddress', () => {
 
   it.each(['not a URL', 'http://', ''])('returns false for an unparseable address: %s', (url) => {
     expect(isLocalAddress(url)).toBe(false)
+  })
+})
+
+describe('localMenuBase', () => {
+  it('is the current origin on this computer or the local network', () => {
+    expect(localMenuBase('http://localhost:5173/staff/tables')).toBe('http://localhost:5173')
+    expect(localMenuBase('http://127.0.0.1:5173/staff/tables?x=1')).toBe('http://127.0.0.1:5173')
+    expect(localMenuBase('http://192.168.1.20:5173/staff/tables')).toBe('http://192.168.1.20:5173')
+  })
+
+  it('is empty on the live site and on anything unparseable', () => {
+    expect(localMenuBase('https://staff.meat-me-at-chada.tech/staff/tables')).toBe('')
+    expect(localMenuBase('not a URL')).toBe('')
   })
 })

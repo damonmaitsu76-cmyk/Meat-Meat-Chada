@@ -7,6 +7,8 @@ import {
   requestSummary,
   reservationLine,
   seatLayout,
+  slotLeft,
+  slotShare,
   summarizeFloor,
   tableList,
   tileDetails,
@@ -180,5 +182,27 @@ describe('reservations', () => {
   it('writes one line for the reservation', () => {
     expect(reservationLine(late, '2026-11-22')).toBe('Cruz, party of 5 · Today, 8:00 PM')
     expect(reservationLine(tomorrow, '2026-11-22')).toBe('Ana, party of 3 · Tomorrow, 11:00 AM')
+  })
+})
+
+describe('slotShare', () => {
+  it('is 0 before anyone sits and without a slot length', () => {
+    expect(slotShare(0, 90)).toBe(0)
+    expect(slotShare(30, 0)).toBe(0)
+    expect(slotShare(null, 90)).toBe(0)
+  })
+  it('grows with time seated and stops at 1', () => {
+    expect(slotShare(45, 90)).toBe(0.5)
+    expect(slotShare(90, 90)).toBe(1)
+    expect(slotShare(200, 90)).toBe(1)
+  })
+})
+
+describe('slotLeft', () => {
+  it('counts down and never goes below 0', () => {
+    expect(slotLeft(0, 90)).toBe(90)
+    expect(slotLeft(30, 90)).toBe(60)
+    expect(slotLeft(120, 90)).toBe(0)
+    expect(slotLeft(10, 0)).toBe(0)
   })
 })
