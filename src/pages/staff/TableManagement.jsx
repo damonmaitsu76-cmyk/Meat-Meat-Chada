@@ -338,7 +338,7 @@ export default function TableManagement() {
                   <li key={table.table_id} className={`tm-row ${table.is_active ? '' : 'tm-removed'} ${editing ? 'editing' : ''}`.trim()}>
                     <div className="tm-stub">
                       <span className="tm-stub-label">Table</span>
-                      <strong className="tm-number">{table.table_number}</strong>
+                      <strong className="tm-number" data-digits={String(table.table_number).length}>{table.table_number}</strong>
                       <span className="tm-capacity">{table.capacity} {table.capacity === 1 ? 'seat' : 'seats'}</span>
                     </div>
                     <div className="tm-body">

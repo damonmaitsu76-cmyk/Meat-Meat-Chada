@@ -100,6 +100,11 @@
 .attention h2, .floor-heading h2 { font-size: 1.9rem; line-height: 1; }
 .attention-count { font-size: 2.6rem; }
 .tile-number { font-size: 3rem; letter-spacing: -0.02em; }
+/* Table numbers go up to 99999: longer numbers step down so they stay on one line in the tile. */
+.tile-number { white-space: nowrap; }
+.tile-number[data-digits="3"] { font-size: 2.4rem; }
+.tile-number[data-digits="4"] { font-size: 1.9rem; }
+.tile-number[data-digits="5"] { font-size: 1.55rem; }
 .tile-label { font-size: var(--fs-meta); }
 
 /* ---------- request tickets ---------- */
@@ -233,6 +238,11 @@
 .tm-stub::after { bottom: calc(var(--size-notch-half) * -1 - 0.5px); }
 .tm-stub-label { color: var(--neutral-line); font-size: var(--fs-meta); line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; }
 .tm-number { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+/* The stub is 5.5rem wide: three digits and up step down so the number never spills out. */
+.tm-number { white-space: nowrap; }
+.tm-number[data-digits="3"] { font-size: 2.1rem; }
+.tm-number[data-digits="4"] { font-size: 1.6rem; }
+.tm-number[data-digits="5"] { font-size: 1.3rem; }
 .tm-capacity { color: var(--neutral-line); font-size: var(--fs-meta); line-height: 1; white-space: nowrap; }
 /* A removed table is greyed out, and its stub goes a shade lighter. */
 .tm-row.tm-removed { background: var(--ink-soft); border-style: dashed; }

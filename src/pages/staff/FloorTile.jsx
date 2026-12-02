@@ -52,7 +52,7 @@ export default function FloorTile({ table, session, booking, requestCount, prese
       <span className="tile-head">
         <span className="tile-id">
           <span className="tile-label">Table</span>
-          <strong className="tile-number">{table.table_number}</strong>
+          <strong className="tile-number" data-digits={String(table.table_number).length}>{table.table_number}</strong>
         </span>
         {requestCount > 0 && <span className="tile-flag">{plural(requestCount, 'request', 'requests')}</span>}
       </span>

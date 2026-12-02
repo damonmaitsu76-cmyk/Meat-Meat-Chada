@@ -12,20 +12,30 @@ export function newToken() {
 }
 
 // This browser's id for the QR menu: the dashboard counts it as "someone at the menu", and staff
-// can block it for a while. Kept across visits; a browser that cannot store it gets a new id
-// each time the page loads, which only means it cannot be told apart from a new phone.
+// can block it for a while. Kept across visits in localStorage. A browser that refuses it (some
+// private modes, storage turned off) keeps it in sessionStorage instead, so a reload is still
+// the same phone; only with no storage at all does each page load get a new id.
 const DEVICE_KEY = 'chada-device'
 let deviceId = null
+
+function readOrCreate(storage) {
+  const saved = storage.getItem(DEVICE_KEY)
+  if (saved) return saved
+  const fresh = newToken()
+  storage.setItem(DEVICE_KEY, fresh)
+  return fresh
+}
+
 export function getDeviceId() {
   if (deviceId) return deviceId
-  try {
-    deviceId = localStorage.getItem(DEVICE_KEY)
-    if (!deviceId) {
-      deviceId = newToken()
-      localStorage.setItem(DEVICE_KEY, deviceId)
+  for (const name of ['localStorage', 'sessionStorage']) {
+    try {
+      deviceId = readOrCreate(globalThis[name])
+      return deviceId
+    } catch {
+      // this storage is missing or refuses writes: try the next one
     }
-  } catch {
-    deviceId = deviceId || newToken()
   }
+  deviceId = newToken()
   return deviceId
 }

@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { confirmDialog } from '../../components/dialogs.js'
 import { toast } from '../../components/toast.js'
 import { EmptyState, Notice, Skeleton, StatusChip, Stepper } from '../../components/ui.jsx'
-import { supabase } from '../../supabaseClient.js'
+import { rpcOnExit, supabase } from '../../supabaseClient.js'
 import { friendlyError } from '../../lib/errors.js'
 import { ghostOnLeave } from '../../lib/exitGhost.js'
 import { getDeviceId, newToken } from '../../lib/token.js'
@@ -297,7 +297,9 @@ export default function QRMenu() {
   }, [view, loadMenu])
 
   // Tell the dashboard someone has this table's menu open, every 20 seconds while it is on screen.
-  // The answer also says whether staff blocked this phone.
+  // The answer also says whether staff blocked this phone. When the page closes or reloads, the
+  // phone signs off, so the table goes dark on the dashboard at once (a phone that is only
+  // locked or switched to another app stays: its guest is probably still at the table).
   useEffect(() => {
     if (!validToken) return
     let cancelled = false
@@ -307,13 +309,20 @@ export default function QRMenu() {
         if (!cancelled && !error) setBlocked(Boolean(data?.blocked))
       })
     }
+    const leave = () => rpcOnExit('leave_presence', { p_qr_token: qrToken, p_device_id: getDeviceId() })
+    // Coming back with the browser's Back button restores the page without loading it again.
+    const onShow = (event) => { if (event.persisted) report() }
     report()
     const timer = setInterval(report, PRESENCE_MS)
     document.addEventListener('visibilitychange', report)
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', onShow)
     return () => {
       cancelled = true
       clearInterval(timer)
       document.removeEventListener('visibilitychange', report)
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('pageshow', onShow)
     }
   }, [qrToken, validToken])
 

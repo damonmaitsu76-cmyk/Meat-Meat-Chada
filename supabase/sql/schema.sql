@@ -825,12 +825,29 @@ begin
   end if;
 
   delete from public.table_presence where last_seen < now() - interval '10 minutes';
+  -- One phone is at one table: opening another table's QR menu takes it off the first one.
+  delete from public.table_presence
+  where device_id = p_device_id and table_id <> v_table.table_id;
   if not public.has_seated_party(v_table.table_id) then
     insert into public.table_presence (table_id, device_id)
     values (v_table.table_id, p_device_id)
     on conflict (table_id, device_id) do update set last_seen = now();
   end if;
   return jsonb_build_object('blocked', false);
+end $$;
+
+-- The QR menu calls this as the page closes (tab closed, reload, another page), so the
+-- dashboard stops showing that phone at once instead of a minute later. Only that one
+-- phone's row at that one table goes; anything else stays as it is.
+create or replace function public.leave_presence(p_qr_token uuid, p_device_id uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if p_device_id is null then return; end if;
+  delete from public.table_presence p
+  using public.restaurant_tables t
+  where t.qr_token = p_qr_token and p.table_id = t.table_id and p.device_id = p_device_id;
 end $$;
 
 -- Send a table request.  p_items = [{"item_id": 1, "quantity": 2}, ...]
@@ -1946,6 +1963,7 @@ grant execute on function
   public.get_public_info(),
   public.get_menu(uuid),
   public.report_presence(uuid, uuid),
+  public.leave_presence(uuid, uuid),
   public.submit_refill_request(uuid, text, jsonb, uuid),
   public.get_table_requests(uuid),
   public.get_open_slots(date, integer),

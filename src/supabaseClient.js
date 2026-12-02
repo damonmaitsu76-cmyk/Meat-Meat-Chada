@@ -13,3 +13,20 @@ export const configError = !url || !key
 const missing = new Proxy({}, { get() { throw new Error(configError) } })
 
 export const supabase = configError ? missing : createClient(url, key)
+
+// For a call made while the page is closing (tab closed, reload, leaving the page). The usual
+// client's request can be cut off when the page goes away; a keepalive request is still sent.
+// Its answer is never read, and a failure is ignored: nothing waits for it.
+export function rpcOnExit(name, args) {
+  if (configError) return
+  try {
+    fetch(`${url}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    }).catch(() => {})
+  } catch {
+    // an old browser without keepalive: the dashboard drops the phone a minute later instead
+  }
+}

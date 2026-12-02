@@ -23,3 +23,48 @@ describe('newToken', () => {
     expect(newToken()).toMatch(UUID_V4)
   })
 })
+
+// A tiny stand-in for localStorage / sessionStorage. broken: every call throws, like a
+// browser with storage turned off.
+function fakeStorage({ broken = false } = {}) {
+  const data = new Map()
+  const fail = () => { throw new Error('storage refused') }
+  return {
+    data,
+    getItem: broken ? fail : (key) => (data.has(key) ? data.get(key) : null),
+    setItem: broken ? fail : (key, value) => { data.set(key, String(value)) },
+  }
+}
+
+// token.js remembers the id once worked out, so each case loads it fresh.
+async function loadToken(local, session) {
+  vi.resetModules()
+  vi.stubGlobal('localStorage', local)
+  vi.stubGlobal('sessionStorage', session)
+  return import('./token.js')
+}
+
+describe('getDeviceId', () => {
+  it('keeps the id in localStorage, so the next visit is the same phone', async () => {
+    const local = fakeStorage()
+    const first = (await loadToken(local, fakeStorage())).getDeviceId()
+    const again = (await loadToken(local, fakeStorage())).getDeviceId()
+    expect(first).toMatch(UUID_V4)
+    expect(again).toBe(first)
+  })
+
+  it('falls back to sessionStorage when localStorage refuses, so a reload is still the same phone', async () => {
+    const session = fakeStorage()
+    const first = (await loadToken(fakeStorage({ broken: true }), session)).getDeviceId()
+    const reloaded = (await loadToken(fakeStorage({ broken: true }), session)).getDeviceId()
+    expect(session.data.get('chada-device')).toBe(first)
+    expect(reloaded).toBe(first)
+  })
+
+  it('still gives an id with no storage at all, and the same one for the rest of the page', async () => {
+    const token = await loadToken(fakeStorage({ broken: true }), fakeStorage({ broken: true }))
+    const id = token.getDeviceId()
+    expect(id).toMatch(UUID_V4)
+    expect(token.getDeviceId()).toBe(id)
+  })
+})
