@@ -420,7 +420,7 @@ export default function Settings() {
             <label className="field">
               <span>Facebook page or Messenger link</span>
               <input type="url" inputMode="url" autoComplete="off" maxLength={200} placeholder="https://facebook.com/…" value={draft.contact_facebook} onChange={(e) => change('contact_facebook', e.target.value)} />
-              <small className="field-hint">Guests see these on the home page, on the reservation page and when online booking cannot take them. Leave both empty to hide them.</small>
+              
             </label>
           </section>
 
