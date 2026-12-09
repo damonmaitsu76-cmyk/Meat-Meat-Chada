@@ -1,0 +1,11 @@
+/* Privacy Policy and Terms pages, the legal links on the landing page, and links inside hints. */
+.legal .topbar .brand { color: inherit; text-decoration: none; }
+.legal h2 { margin: var(--s6) 0 var(--s2); font-size: var(--fs-title); line-height: 1.1; }
+.legal .content > p, .legal li { margin: 0 0 var(--s3); color: var(--text-2); }
+.legal ul { margin: 0 0 var(--s3); padding-left: var(--s5); }
+.legal .content > p:last-child { margin: var(--s6) 0 0; }
+.legal a:not(.btn):not(.brand), .hint a { color: var(--brand-dark); text-underline-offset: 3px; }
+
+/* Under the dining room photo: two small links on the red ground. */
+.landing-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s6); }
+.landing-legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--bg); font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../../supabaseClient.js'
 import { confirmDialog } from '../../components/dialogs.js'
 import ContactLine from '../../components/ContactLine.jsx'
@@ -14,6 +14,7 @@ import { RESERVATION_LABEL, isOpenReservation } from '../../lib/vocab.js'
 import { showTransition } from '../../lib/viewTransition.js'
 import { playCue } from '../../lib/cues.js'
 import useCueUnlock from '../../lib/useCueUnlock.js'
+import usePageTitle from '../../lib/usePageTitle.js'
 import DayStrip from './DayStrip.jsx'
 import Slip from './Slip.jsx'
 import TimeBoard from './TimeBoard.jsx'
@@ -204,7 +205,7 @@ function ReservationForm({ onCreated }) {
 
       <Slip date={date} time={chosenTime} guests={partySize} />
       {error && <p className="error" role="alert">{error}</p>}
-      <p className="hint">We use your name and number only to confirm your booking, and we remove your number from our records after 60 days.</p>
+      <p className="hint">We use your name and number only to confirm your booking, and we remove your number from our records after 60 days. By sending a request you accept our <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
       <ContactLine lead="Questions?" className="form-contact" />
       <button className="btn full" type="submit" disabled={submitting}>
         {submitting ? 'Sending…' : 'Send reservation request'}
@@ -368,6 +369,7 @@ function StatusCard({ code, last4, onReset }) {
 
 export default function Reserve() {
   useCueUnlock()
+  usePageTitle('Reserve a table | Samgyup Chada')
   const { hash } = useLocation()
   const [saved, setSaved] = useState(readStored)
   // The form and the ticket swap places with a short cross-fade.

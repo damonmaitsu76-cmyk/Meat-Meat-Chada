@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import RequireAuth from './auth/RequireAuth.jsx'
 import { ADMIN_ROLES, STAFF_ROLES } from './auth/roles.js'
 import { Skeleton } from './components/ui.jsx'
@@ -8,6 +8,7 @@ import QRMenu from './pages/customer/QRMenu.jsx'
 import Reserve from './pages/customer/Reserve.jsx'
 import Forbidden from './pages/Forbidden.jsx'
 import Landing from './pages/Landing.jsx'
+import { PrivacyPolicy, Terms } from './pages/Legal.jsx'
 
 // Guests load only the guest pages. Every staff page (and the chart library behind Reports, the
 // QR code and CSV libraries behind Tables and Import) is fetched the first time it is opened.
@@ -25,11 +26,12 @@ const Settings = lazy(() => import('./pages/staff/Settings.jsx'))
 // The design fixture exists in development only; a production build leaves it out entirely.
 const DesignFixture = import.meta.env.DEV ? lazy(() => import('./pages/DesignFixture.jsx')) : null
 
-function Message({ title, text }) {
+function Message({ title, text, children }) {
   return (
     <main className="center-screen">
       <h1>{title}</h1>
       <p>{text}</p>
+      {children}
     </main>
   )
 }
@@ -65,6 +67,8 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/menu/:qrToken" element={<QRMenu />} />
           <Route path="/reserve" element={<Reserve />} />
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/terms" element={<Terms />} />
         </>
       ) : (
         <>
@@ -72,6 +76,8 @@ export default function App() {
           <Route path="/" element={<Navigate to="/staff/dashboard" replace />} />
           <Route path="/menu/:qrToken" element={<GoTo base={siteUrl} />} />
           <Route path="/reserve" element={<GoTo base={siteUrl} />} />
+          <Route path="/privacy" element={<GoTo base={siteUrl} />} />
+          <Route path="/terms" element={<GoTo base={siteUrl} />} />
         </>
       )}
 
@@ -107,7 +113,11 @@ export default function App() {
 
       <Route
         path="*"
-        element={<Message title="Page not found" text="Please scan the QR code on your table." />}
+        element={(
+          <Message title="Page not found" text="That address does not exist. To see the menu, scan the QR code on your table.">
+            <Link className="btn" to="/">Go to the home page</Link>
+          </Message>
+        )}
       />
     </Routes>
     </Suspense>

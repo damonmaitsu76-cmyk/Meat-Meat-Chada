@@ -125,6 +125,10 @@ export default function Landing() {
           alt="The Samgyup Chada dining room: black marble tables with tabletop grills, a neon-lit counter and a mural"
         />
       </figure>
+      <nav className="landing-legal" aria-label="Legal">
+        <Link to="/privacy">Privacy Policy</Link>
+        <Link to="/terms">Terms and Conditions</Link>
+      </nav>
     </main>
   )
 }

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /staff
+Disallow: /login
+Disallow: /menu/
+
+Sitemap: https://meat-me-at-chada.tech/sitemap.xml
