@@ -207,7 +207,7 @@ export default function MenuManagement() {
   const [busyId, setBusyId] = useState(null)
   const [addOpen, setAddOpen] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [edit, setEdit] = useState(null) // { id, name, category }
+  const [edit, setEdit] = useState(null) // { id, name }
   const [search, setSearch] = useState('')
 
   const load = useCallback(
@@ -293,7 +293,7 @@ export default function MenuManagement() {
     setBusyId(edit.id)
     const { data, error } = await supabase
       .from('menu_items')
-      .update({ item_name: name, category: edit.category })
+      .update({ item_name: name })
       .eq('item_id', edit.id)
       .select('item_id')
     setBusyId(null)
@@ -414,20 +414,17 @@ export default function MenuManagement() {
                   const editing = edit?.id === item.item_id
                   const busy = busyId === item.item_id
                   return (
-                    <li key={item.item_id} className={`mm-row ${item.is_available ? '' : 'mm-off'}`}>
+                    <li key={item.item_id} className={`mm-row ${item.is_available ? '' : 'mm-off'} ${editing ? 'mm-editing' : ''}`}>
                       {editing ? (
                         <div className="mm-edit">
+                          {item.photo_url && <img className="mm-edit-photo" src={item.photo_url} alt="" width="48" height="48" />}
                           <input className="mm-edit-input" type="text" maxLength={DISH_NAME_MAX} aria-label="Dish name" value={edit.name} onChange={(event) => setEdit({ ...edit, name: event.target.value })} />
-                          <Segmented label="Category" items={categories} value={edit.category} onChange={(category) => setEdit({ ...edit, category })} />
-                          <div className="mm-actions">
+                          <div className="mm-edit-actions">
                             <button className="btn small" type="button" disabled={busy} onClick={saveEdit}>Save</button>
                             <button className="btn small secondary" type="button" disabled={busy} onClick={() => setEdit(null)}>Cancel</button>
                             <button className="btn small danger" type="button" disabled={busy} onClick={() => remove(item)}>Delete</button>
-                          </div>
-                          <div className="mm-photo">
-                            {item.photo_url && <img src={item.photo_url} alt="" width="48" height="48" />}
                             <label className="btn small secondary">
-                              {item.photo_url ? 'Change photo' : 'Add photo (optional)'}
+                              {item.photo_url ? 'Change photo' : 'Add photo'}
                               <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) setPhoto(item, file) }} />
                             </label>
                             {item.photo_url && <button className="btn small ghost" type="button" disabled={busy} onClick={() => setPhoto(item, null)}>Remove photo</button>}
@@ -440,7 +437,7 @@ export default function MenuManagement() {
                             <div className="mm-avail">
                               <Switch checked={item.is_available} label={`Set ${item.item_name} availability`} disabled={busy} onChange={() => toggle(item)} />
                             </div>
-                            {canEdit && <button className="btn ghost small" type="button" disabled={busy} onClick={() => setEdit({ id: item.item_id, name: item.item_name, category: item.category })}>Edit</button>}
+                            {canEdit && <button className="btn ghost small" type="button" disabled={busy} onClick={() => setEdit({ id: item.item_id, name: item.item_name })}>Edit</button>}
                           </div>
                         </>
                       )}

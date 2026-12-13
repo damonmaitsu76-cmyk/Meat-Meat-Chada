@@ -1,22 +1,23 @@
 /* Dish availability list and inline editing. */
-.mm-search { display: block; max-width: 720px; margin: 0 0 var(--s5); }
-.mm-section { max-width: 720px; margin: 0 0 var(--s6); }
+.mm-search { display: block; margin: 0 0 var(--s5); }
+.mm-section { margin: 0 0 var(--s6); }
 .mm-section h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1); margin: 0 0 var(--s2); font-size: var(--fs-title); }
 .mm-section h2 .mm-unavailable { color: var(--warn); font-size: var(--fs-sm); font-weight: 600; }
-.mm-list { list-style: none; margin: 0; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
-.mm-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 56px; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
-.mm-row:last-child { border-bottom: 0; }
+/* Dishes flow into as many columns as fit the sheet, so a wide screen is not left half empty.
+   A row being edited takes the full width. */
+.mm-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); column-gap: var(--s8); margin: 0; padding: 0 var(--s4); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
+.mm-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 56px; margin-bottom: -1px; padding: var(--s2) 0; border-bottom: 1px solid var(--line); } /* the list clips the last row's rule */
+.mm-row.mm-editing { grid-column: 1 / -1; }
 .mm-name { min-width: 0; font-size: var(--fs-row); font-weight: 600; overflow-wrap: anywhere; }
 .mm-off .mm-name { color: var(--text-2); }
 .mm-row-actions, .mm-avail { display: flex; align-items: center; gap: var(--s3); }
 .mm-row-actions { flex: 0 0 auto; }
-.mm-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2); width: 100%; }
-/* The category picker gets its own row: managers can add categories, so it may hold many. */
-.mm-edit .segmented { grid-column: 1 / -1; grid-row: 2; }
-.mm-photo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.mm-photo img { border-radius: var(--r-ctrl); }
-.mm-photo label:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
-.mm-edit-input { min-width: 0; }
+.mm-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); width: 100%; }
+.mm-edit-photo { flex: 0 0 auto; border-radius: var(--r-ctrl); }
+.mm-edit-input { flex: 1 1 14rem; min-width: 0; }
+/* Save, Cancel, Delete and the photo buttons share one row. */
+.mm-edit-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.mm-edit-actions label:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
 .mm-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 /* Categories window: one row per category, then the form for a new one. */
@@ -32,10 +33,9 @@
   /* A long name wraps inside its own column; the switch and Edit stay put on the right. */
   .mm-name { flex: 1 1 0; }
   .mm-row-actions { gap: var(--s2); }
-  .mm-edit { grid-template-columns: minmax(0, 1fr); }
+  .mm-edit-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); flex: 1 1 100%; }
   .mm-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mm-actions .btn { padding-inline: var(--s2); }
-  .mm-edit .segmented { grid-row: auto; }
   .mm-cat-row { grid-template-columns: minmax(0, 1fr) auto; }
   .mm-cat-row .mm-actions { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
