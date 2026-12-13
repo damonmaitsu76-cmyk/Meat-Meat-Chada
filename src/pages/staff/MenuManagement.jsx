@@ -12,6 +12,21 @@ import { staffError } from '../../lib/errors.js'
 import { useRetryOnReconnect } from '../../lib/useRetryOnReconnect.js'
 
 const SAFETY_POLL_MS = 30000 // in case the live connection silently drops
+const PHOTO_BUCKET = 'dish-photos'
+const photoName = (url) => url.split('/').pop()
+
+// Crops to a small square before upload, so a phone photo stays light on guests' data.
+async function squarePhoto(file) {
+  const image = await createImageBitmap(file)
+  const side = Math.min(image.width, image.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 320
+  const context = canvas.getContext('2d')
+  context.fillStyle = 'white'
+  context.fillRect(0, 0, 320, 320)
+  context.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 320, 320)
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('That photo could not be read.'))), 'image/jpeg', 0.8))
+}
 
 let channelSeq = 0
 
@@ -200,7 +215,7 @@ export default function MenuManagement() {
       Promise.all([
         supabase
           .from('menu_items')
-          .select('item_id, item_name, category, is_available')
+          .select('item_id, item_name, category, is_available, photo_url')
           .order('item_name'),
         supabase
           .from('menu_categories')
@@ -313,8 +328,32 @@ export default function MenuManagement() {
       setActionError(error ? friendly(error) : 'The dish was not deleted. Check your account role.')
       return
     }
+    if (item.photo_url) await supabase.storage.from(PHOTO_BUCKET).remove([photoName(item.photo_url)])
     setActionError('')
     toast(`${item.item_name} deleted.`)
+    load()
+  }
+
+  // Saves at once. file = null removes the photo.
+  async function setPhoto(item, file) {
+    setBusyId(item.item_id)
+    try {
+      let url = null
+      if (file) {
+        const name = `${item.item_id}-${Date.now()}.jpg`
+        const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(name, await squarePhoto(file), { contentType: 'image/jpeg', cacheControl: '31536000' })
+        if (error) throw error
+        url = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(name).data.publicUrl
+      }
+      const { data, error } = await supabase.from('menu_items').update({ photo_url: url }).eq('item_id', item.item_id).select('item_id')
+      if (error || data.length === 0) throw error || new Error('The photo was not saved. Check your account role.')
+      if (item.photo_url) await supabase.storage.from(PHOTO_BUCKET).remove([photoName(item.photo_url)])
+      setActionError('')
+      toast(file ? `Photo saved for ${item.item_name}.` : `Photo removed from ${item.item_name}.`)
+    } catch (error) {
+      setActionError(staffError(error))
+    }
+    setBusyId(null)
     load()
   }
 
@@ -384,6 +423,14 @@ export default function MenuManagement() {
                             <button className="btn small" type="button" disabled={busy} onClick={saveEdit}>Save</button>
                             <button className="btn small secondary" type="button" disabled={busy} onClick={() => setEdit(null)}>Cancel</button>
                             <button className="btn small danger" type="button" disabled={busy} onClick={() => remove(item)}>Delete</button>
+                          </div>
+                          <div className="mm-photo">
+                            {item.photo_url && <img src={item.photo_url} alt="" width="48" height="48" />}
+                            <label className="btn small secondary">
+                              {item.photo_url ? 'Change photo' : 'Add photo (optional)'}
+                              <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) setPhoto(item, file) }} />
+                            </label>
+                            {item.photo_url && <button className="btn small ghost" type="button" disabled={busy} onClick={() => setPhoto(item, null)}>Remove photo</button>}
                           </div>
                         </div>
                       ) : (

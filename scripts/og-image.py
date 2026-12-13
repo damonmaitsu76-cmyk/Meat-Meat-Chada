@@ -74,6 +74,6 @@ d.text((px+pw2+14,by+34),'unlimited',font=semi(22),fill=MUTE)
 # stub line
 sy=H-M-78
 for xx in range(tx,W-M-40,14): d.line([(xx,sy),(xx+7,sy)],fill=CTRL,width=2)
-d.text((tx,sy+22),'Open daily 11 AM – 11 PM  ·  Rotary Park  ·  Scan the QR to order',font=semi(21),fill=PAPER)
+d.text((tx,sy+22),'Open daily 11 AM – 11 PM  ·  Rotary Park  ·  Self-service grill',font=semi(21),fill=PAPER)
 img.save('public/og-image.jpg', quality=86, optimize=True, progressive=True)
 print('public/og-image.jpg written')

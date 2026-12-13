@@ -404,7 +404,7 @@ export default function TableManagement() {
               <div className="print-brand">Samgyup Chada</div>
               <div className="print-table">Table {c.number}</div>
               <img src={c.img} alt={`QR code for Table ${c.number}`} />
-              <div className="print-hint">Scan to see the menu and send a request</div>
+              <div className="print-hint">Self-service. Scan to ask staff for shrimp, lettuce, drinks and more.</div>
             </div>
           ))}
         </div>

@@ -9,7 +9,7 @@ import sign from '../assets/chada-sign.webp'
 const FACTS = [
   { label: 'Schedule', text: 'Open Mon-Sun from 11AM to 11PM.' },
   { label: 'Find us', text: 'Rotary Park, Tagum City. Beside NOVO.' },
-  { label: 'At your table', text: 'Scan the QR for the menu and to send requests' },
+  { label: 'At your table', text: 'Self-service. Scan the QR to ask for shrimp, lettuce, drinks and more.' },
 ]
 
 // The title is cut into lines, words and letters, so each letter can drop in on its own.

@@ -13,6 +13,9 @@
 .mm-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2); width: 100%; }
 /* The category picker gets its own row: managers can add categories, so it may hold many. */
 .mm-edit .segmented { grid-column: 1 / -1; grid-row: 2; }
+.mm-photo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.mm-photo img { border-radius: var(--r-ctrl); }
+.mm-photo label:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
 .mm-edit-input { min-width: 0; }
 .mm-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 

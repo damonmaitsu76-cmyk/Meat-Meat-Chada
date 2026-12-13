@@ -105,7 +105,8 @@ create table public.menu_items (
   -- RULE: DISH_NAME_MAX
   item_name    text not null check (length(trim(item_name)) between 1 and 80),
   category     text not null references public.menu_categories (category_key) on update cascade,
-  is_available boolean not null default true
+  is_available boolean not null default true,
+  photo_url    text  -- optional picture in the dish-photos bucket
 );
 -- Same name + category = duplicate (case-insensitive). The CSV import relies on this.
 create unique index menu_items_name_category_uq
@@ -794,7 +795,8 @@ begin
     'items', coalesce((
       select jsonb_agg(jsonb_build_object(
                'item_id', item_id, 'item_name', item_name,
-               'category', category, 'is_available', is_available)
+               'category', category, 'is_available', is_available,
+               'photo_url', photo_url)
              order by item_name)
       from public.menu_items
     ), '[]'::jsonb)
@@ -1949,8 +1951,8 @@ grant select on all tables in schema public to authenticated;  -- includes the v
 grant update (role, status) on public.users to authenticated;
 grant insert (table_number, capacity, is_active),
       update (table_number, capacity, is_active, qr_token) on public.restaurant_tables to authenticated;
-grant insert (item_name, category, is_available),
-      update (item_name, category, is_available),
+grant insert (item_name, category, is_available, photo_url),
+      update (item_name, category, is_available, photo_url),
       delete on public.menu_items to authenticated;
 grant update (setting_value) on public.settings to authenticated;
 grant update (label), delete on public.menu_categories to authenticated;
@@ -2050,6 +2052,16 @@ insert into public.menu_categories (category_key, label, sort_order) values
   ('drinks', 'Drinks',  3),
   ('add-on', 'Add-ons', 4)
 on conflict (category_key) do nothing;
+
+-- Dish photos: anyone can view them, only managers can upload or delete.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('dish-photos', 'dish-photos', true, 524288, array['image/jpeg'])
+on conflict (id) do nothing;
+drop policy if exists dish_photos_admin on storage.objects;
+create policy dish_photos_admin on storage.objects
+  for all to authenticated
+  using      (bucket_id = 'dish-photos' and (select public.current_user_role()) = 'admin')
+  with check (bucket_id = 'dish-photos' and (select public.current_user_role()) = 'admin');
 
 -- Make the API see the tables and functions straight away.
 notify pgrst, 'reload schema';

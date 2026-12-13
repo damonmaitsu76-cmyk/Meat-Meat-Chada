@@ -40,7 +40,8 @@ function MenuView({ categories, items, tray, onAdd, onChangeQty, tableNumber }) 
     <>
       <h1 className="sr-only">Menu for Table {tableNumber}</h1>
       <p className="price-line menu-price"><strong>{peso(PRICE_PER_PERSON)}</strong> per person · unlimited grill</p>
-      <div className="tabs menu-tabs" role="tablist" aria-label="Menu categories" onKeyDown={(event) => {
+      <p className="self-serve"><strong>Everything else is self-service.</strong> Use this menu only for what staff bring to your table.</p>
+      <div className="tabs menu-tabs" style={shown.length > 1 ? undefined : { display: 'none' }} role="tablist" aria-label="Menu categories" onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
         event.preventDefault()
         const currentIndex = shown.findIndex((item) => item.key === category)
@@ -66,12 +67,13 @@ function MenuView({ categories, items, tray, onAdd, onChangeQty, tableNumber }) 
         ))}
       </div>
 
-      <ul className="menu-list" id="menu-category-panel" role="tabpanel" aria-labelledby={`menu-category-${category}`}>
+      <ul className="menu-list" id="menu-category-panel" role={shown.length > 1 ? 'tabpanel' : undefined} aria-labelledby={shown.length > 1 ? `menu-category-${category}` : undefined}>
         {visible.length === 0 && <li className="menu-empty">No dishes in this category.</li>}
         {visible.map((item) => {
           const quantity = tray[item.item_id] || 0
           return (
             <li key={item.item_id} className={`menu-row ${item.is_available ? '' : 'unavailable'}`}>
+              {item.photo_url && <img className="menu-photo" src={item.photo_url} alt="" width="48" height="48" loading="lazy" />}
               <span className="menu-name">{item.item_name}</span>
               {item.is_available ? (
                 quantity > 0 ? (

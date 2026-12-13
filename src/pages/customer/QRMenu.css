@@ -5,3 +5,6 @@
 .tray-group { margin: 0 0 var(--s5); }
 .tray-group-title { margin: 0 0 var(--s2); color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; }
 .ticket-actions { margin-top: var(--s3); }
+.self-serve { margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border: 2px dashed var(--control); border-radius: var(--r-card); background: var(--card); }
+.self-serve strong { display: block; font-size: var(--fs-row); }
+.menu-photo { flex: 0 0 auto; width: 48px; height: 48px; border-radius: var(--r-ctrl); object-fit: cover; }
